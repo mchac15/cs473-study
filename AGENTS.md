@@ -49,8 +49,9 @@ An **iteration** is any one of:
 - the student **submits a solution** (to a practice exam or the sample exam).
 
 Every iteration ends with the checklist in `guidelines/iteration.md`. In short:
-log to `recurring-questions/` → update the summary (when the iteration exposes a gap) →
-update the cheat sheet (only if really necessary) → record results → commit.
+log to `recurring-questions/` → **update the practice exams** (backlog / fixes / grades,
+every time) → update the summary (when the iteration exposes a gap) → update the
+cheat sheet (only if really necessary) → commit.
 
 ## Reading order for a new agent
 

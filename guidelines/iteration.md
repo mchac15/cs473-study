@@ -17,8 +17,10 @@ phrasing suggests a misconception.
 
 - [ ] **Log** the iteration in `recurring-questions/log.md` and update
       `recurring-questions/pitfalls.md` (`guidelines/recurring-questions.md`).
-- [ ] **Practice exam records**: if this was a submission, store grades in the exam's
-      `meta.md` and republish its artifact with feedback.
+- [ ] **Practice exams (every iteration)**: update `practice-exams/` per
+      `guidelines/practice-exams.md` → "Updating after an iteration". That means
+      adding the exposed weak spot to `practice-exams/backlog.md`, and if this was a
+      submission, storing grades in the exam's `meta.md` and republishing it with feedback.
 - [ ] **Summary**: if the iteration exposed a gap or wrong/unclear explanation, patch
       the relevant section and republish the artifact (`guidelines/summary.md`).
 - [ ] **Cheat sheet**: only if something exam-relevant is missing or there is a big gap
