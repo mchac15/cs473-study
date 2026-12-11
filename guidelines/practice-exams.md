@@ -27,7 +27,8 @@ format digest, you may reuse it and skip questions 1–4. Still do step 3 below.
 
 - Topic coverage: across the course (`guidelines/sources.md`), weighted as the oracle
   reported, plus the student's request.
-- Bias toward the student's weak spots: `recurring-questions/pitfalls.md`.
+- Bias toward the student's weak spots: `recurring-questions/pitfalls.md` and the
+  open items in `practice-exams/backlog.md` (≥ 1/3 of the points).
 - Include PW-flavoured questions (read a code fragment, interpret a measurement).
 - Check previous `practice-exams/*/meta.md` and don't repeat questions.
 - Every question must be answerable from lectures/PWs. Write the **solution with
@@ -74,6 +75,21 @@ Load `artifact-design` + `artifact-capabilities`, publish `exam.html`, record th
 4. Log every mistake in `recurring-questions/` (see that guideline).
 5. Republish `exam.html` with the feedback section.
 6. Run the rest of `guidelines/iteration.md` (summary / cheat-sheet updates if gaps).
+
+## Updating after an iteration (every iteration)
+
+Practice exams are modified in **every** iteration (question, exam request or
+submission), so they keep tracking the student's weak spots:
+
+1. **Backlog**: append to `practice-exams/backlog.md` one or more question ideas
+   that target what the iteration exposed:
+   `- [ ] 2026-12-11 · L7 caches · write-allocate on a write miss, compute extra bus cycles · from: question`.
+   The next generated exam must draw at least a third of its points from open backlog
+   items, and ticks them off (`- [x] … → 04-caches Q2b`).
+2. **Unattempted exams**: if a published practice exam has no attempt yet and the
+   iteration revealed that one of its questions is wrong, ambiguous or off-scope, fix
+   `exam.html` + `solution.md` and republish (same URL). Note the change in `meta.md`.
+3. **Submissions**: follow "Grading a submission" above.
 
 For attempts at the **sample exam itself**, grading goes through the
 `sample-exam-oracle` (it alone may see the questions). Record the result in

@@ -16,11 +16,9 @@ The summary covers **all course content, except the exam**:
   logistics. Exam-style practice lives in `practice-exams/`, exam calibration in
   the cheat sheet.
 
-> **Known gap at harness creation (2026-12-11):** the current summary contains a
-> section "The 2023 exam, solved with the reasoning shown". It violates the scope rule.
-> The next agent that edits the summary removes that section (any course explanations
-> worth keeping move into the matching topic section, rephrased without exam wording)
-> and notes it in its iteration report.
+The solved-exam section and all inline "exam 2023 Qx" material were removed on
+2026-12-11. Don't reintroduce them. Exam-calibrated content belongs in
+`practice-exams/` and the cheat sheet.
 
 ## Structure
 
@@ -44,8 +42,10 @@ edits surgical: extend the relevant section rather than rewriting the page.
 ## Publishing
 
 1. Load the `artifact-design` skill (the page must work in light/dark mode and at phone width).
+   The file has no `<!DOCTYPE>/<html>/<head>/<body>` wrapper on purpose; the
+   publish step adds it. Keep `<title>CS-473 Course Summary</title>` at the top.
 2. Publish with the Artifact tool, **updating the existing URL** from
-   `guidelines/artifacts.md` (`url` param). Never create a second summary artifact.
-   If the URL there is empty, run `Artifact action:list` to find an existing
-   "CS-473 Exam Guide" or ask the student. Only then create a new one, and record it.
+   `guidelines/artifacts.md` (pass it as `url`). Never create a second summary artifact.
+   The student shares it publicly from the page's Share menu. A republish keeps the
+   same link and sharing.
 3. Commit the HTML change.

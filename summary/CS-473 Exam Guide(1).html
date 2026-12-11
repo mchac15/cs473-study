@@ -1,9 +1,4 @@
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CS-473 Exam Guide</title>
+<title>CS-473 Course Summary</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap">
 <style>
@@ -56,8 +51,6 @@ label{font-size:15px;color:var(--mute)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 @media(max-width:600px){table{font-size:13px}th,td{padding:6px 4px}.stack thead{display:none}.stack tr{display:grid;padding-block:8px;border-bottom:1px solid var(--line)}.stack td{display:flex;justify-content:space-between;gap:12px;border:0}.stack td::before{content:attr(data-l);color:var(--mute)}}
 </style>
-</head>
-<body>
 <style>
 .hero{background:var(--deep);color:#e9eef3;padding-bottom:28px}
 .hero h1{font-size:clamp(34px,5vw,52px);font-weight:700;color:#fff;max-width:20ch}
@@ -141,7 +134,7 @@ label{font-size:15px;color:var(--mute)}
 </div>
 </header>
 <nav class="nav" aria-label="Chapters"><div class="scroll">
-<a href="#start">Start</a><a href="#ch1">1 Pipeline</a><a href="#ch2">2 Memory view</a><a href="#ch3">3 Number formats</a><a href="#ch4">4 Profiling</a><a href="#ch5">5 Memories</a><a href="#ch6">6 BIOS &amp; exceptions</a><a href="#ch7">7 Caches &amp; SPM</a><a href="#ch8">8 Bus, DMA, PIO, IRQ</a><a href="#ch9">9 Buffering</a><a href="#ch10">10 Coroutines</a><a href="#exam">2023 exam solved</a><a href="#sheet">Cheat sheet</a><a href="#quiz">Quiz</a>
+<a href="#start">Start</a><a href="#ch1">1 Pipeline</a><a href="#ch2">2 Memory view</a><a href="#ch3">3 Number formats</a><a href="#ch4">4 Profiling</a><a href="#ch5">5 Memories</a><a href="#ch6">6 BIOS &amp; exceptions</a><a href="#ch7">7 Caches &amp; SPM</a><a href="#ch8">8 Bus, DMA, PIO, IRQ</a><a href="#ch9">9 Buffering</a><a href="#ch10">10 Coroutines</a><a href="#sheet">Cheat sheet</a><a href="#quiz">Quiz</a>
 </div></nav>
 
 <section class="band" id="start"><div class="wrap">
@@ -265,7 +258,7 @@ while (1) {
 <div class="two">
 <div class="panel"><p><b>Von Neumann:</b> one memory and one bus for instructions and data. Fetch and Memory stage fight for the bus.</p>
 <p style="margin:0"><b>Harvard:</b> separate instruction and data memories and buses; both can work in the same cycle.</p></div>
-<div><p>With caches, a real system is both: when the I$ and D$ both hit (or the D-side hits the scratch-pad), fetch and data access happen in parallel, which is Harvard. As soon as one misses, both share the one bus to SDRAM, which is Von Neumann. This is exactly exam 2023 Q1(d).</p></div>
+<div><p>With caches, a real system is both: when the I$ and D$ both hit (or the D-side hits the scratch-pad), fetch and data access happen in parallel, which is Harvard. As soon as one misses, both share the one bus to SDRAM, which is Von Neumann.</p></div>
 </div>
 <style>
 .hv{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin:10px 0}
@@ -323,7 +316,7 @@ while (1) {
 <div>
 <p>Addresses count <b>bytes</b>; 32 address bits give 4 GB. A <code>char</code> is 8 bits, a <code>short</code> (half-word) 16, an <code>int</code> (word) 32. Bytes are stored the same way in both systems; words and half-words are not.</p>
 <p><b>Big-endian</b> puts the most significant byte at the lowest address, <b>little-endian</b> the least significant. The or1300 is big-endian; the VGA, DMA, switches and other devices are little-endian. Every word crossing to a device goes through <code>swap_u32()</code>, a custom instruction <code>l.nios_rrr rD,rA,r0,0x1</code> (and <code>swap_u16</code> for shorts).</p>
-<div class="trap"><b>Exam 2023 Q1(a), 1 point</b>"I read 0x22110000 but expected 0x00001122": the four bytes are reversed, so you forgot the endianness conversion (swap_u32) between the big-endian CPU and a little-endian device.</div>
+<div class="trap"><b>Bytes come back reversed</b>You wrote 0x11223344 and read 0x44332211: you forgot the endianness conversion (swap_u32) between the big-endian CPU and a little-endian device.</div>
 <div class="trap"><b>Swap before you shift</b>From PW5: the dip switches first printed as 0x01000000. A shift moves bits and drops what falls off; a byte swap reorders bytes and loses nothing. Swap the raw word first, then <code>(w &gt;&gt; pos) &amp; mask</code>.</div>
 </div>
 <div class="panel">
@@ -430,7 +423,7 @@ myTest: l.jr    r9            # return to the caller
 .rgb span{padding:6px 0;color:#111}
 </style>
 <section class="band ch" id="ch3"><div class="wrap">
-<span class="tag">Lecture 3 · PW2 (graded) · exam 2023 Q2</span>
+<span class="tag">Lecture 3 · PW2 (graded)</span>
 <h2>3 · Number formats: same algorithm, 10× apart</h2>
 <p class="lead">The or1300 has no floating-point unit, so every <code>float</code> operation becomes a library call. How you store real numbers decided whether your Mandelbrot took 91 s or 9 s.</p>
 
@@ -489,7 +482,7 @@ myTest: l.jr    r9            # return to the caller
 </div>
 <div class="panel">
 <b>Float format encoder</b>
-<div class="row"><label for="fv">Value</label><input id="fv" value="3.0" size="9"><select id="ff" aria-label="Format"><option value="my">PW2 myflpt (excess-250)</option><option value="ex">Exam 2023 (excess-124)</option><option value="ieee">IEEE-754 single</option></select></div>
+<div class="row"><label for="fv">Value</label><input id="fv" value="3.0" size="9"><select id="ff" aria-label="Format"><option value="my">PW2 myflpt (excess-250)</option><option value="ieee">IEEE-754 single</option></select></div>
 <div id="fOut"></div>
 <p class="small">Check against your report: 1.0 → 0x400000FB, 3.0 → 0x600000FC, −2.0 → 0xC00000FC, −1.5 → 0xE00000FB.</p>
 </div>
@@ -504,30 +497,6 @@ myTest: l.jr    r9            # return to the caller
 <p id="fpErr" class="small w"></p>
 <div id="fpSim"></div>
 <div class="one"><b>When to use which</b>Fixed point when the value range is known beforehand (DSP after normalisation, Mandelbrot thanks to the escape condition): one or two integer instructions per operation. Floating point when you need dynamic range (deep zoom); write your own if the library's generality is wasted on your algorithm, and inline it.</div>
-
-<h3>Exam 2023 Q2: the FIR filter</h3>
-<div class="two">
-<div>
-<p>y[n] = Σ b<sub>i</sub>·x[n−i], with −4 ≤ x, y ≤ 4 and −1 &lt; b &lt; 1, 32-bit registers, keep maximum precision.</p>
-<p><b>(a) Formats.</b> Samples: |x| ≤ 4 needs 2 integer bits + sign → <b>Q3.29</b> (strictly, +4.0 itself needs Q4.28; say which you assume). Coefficients |b| &lt; 1 → <b>Q1.31</b>. Each product is Q3.29 × Q1.31 = <b>Q4.60</b> in 64 bits; accumulate <code>result</code> in 64 bits (add a few guard integer bits if partial sums can exceed 4). Return y in <b>Q3.29</b> by shifting the sum right by 31.</p>
-<p><b>(b) Why inline myAdd/myMult.</b> A call costs: argument moves into r3/r4, <code>l.jal</code> + return <code>l.jr r9</code> (two jumps, each with pipeline flush or delay slot), saving caller-saved registers the loop needs, and it blocks the compiler from optimising across the call (keeping values in registers, scheduling). In a loop body called <code>length</code> times, that overhead can exceed the work itself. Cost: bigger code (I$ pressure).</p>
-</div>
-<div>
-<p><b>(c) myMult.</b> Layout: sign bit 31, mantissa bits 30..7 with bit 30 = 0.5 (always 1 unless zero), exponent bits 6..0 excess-124.</p>
-<pre><code>myFloat myMult(myFloat a, myFloat b) {
-  uint32_t ma = a &amp; 0x7FFFFF80;        /* value ma / 2^31 */
-  uint32_t mb = b &amp; 0x7FFFFF80;
-  if (ma == 0 || mb == 0) return 0;
-  uint32_t s = (a ^ b) &amp; 0x80000000;   /* sign: XOR */
-  int32_t  e = (a &amp; 0x7F) + (b &amp; 0x7F) - 124; /* add, remove one bias */
-  uint64_t p = (uint64_t)ma * mb;      /* value p / 2^62 */
-  uint32_t m = (uint32_t)(p &gt;&gt; 31);    /* back to /2^31, in [0.25,1) */
-  if (!(m &amp; 0x40000000)) { m &lt;&lt;= 1; e--; } /* normalise once */
-  return s | (m &amp; 0x7FFFFF80) | (e &amp; 0x7F);
-}</code></pre>
-<p class="small">The hint ("normalise only if bit 31 is 1") corresponds to keeping the product one bit higher; either way a product of two normalised mantissas needs at most one shift. Over/underflow ignored as allowed.</p>
-</div>
-</div>
 
 <h3>Drawing: RGB565 and the graphics controller</h3>
 <div class="two">
@@ -550,7 +519,7 @@ myTest: l.jr    r9            # return to the caller
 <details class="q"><summary>Why did fixed point win even against your own float?</summary>Fixed point needs no normalisation, no exponent handling, no leading-zero count; a multiply is one 64-bit product (__muldi3) and a shift, an add is one instruction. The own float still renormalises every result and calls __muldi3 and __clzsi2.</details>
 </div></section>
 <section class="band ch" id="ch4"><div class="wrap">
-<span class="tag">Lecture 4 · PW3 · exam 2023 Q3</span>
+<span class="tag">Lecture 4 · PW3</span>
 <h2>4 · Profiling: find where the cycles go before you optimise</h2>
 <p class="lead">Fixed point was 15× faster than float in the lecture's run, but not because of arithmetic alone: the float binary (52.8 KiB) did not fit the 1 KiB instruction cache, the fixed one (17.3 KiB) much better. Hot spots can be hardware as much as software.</p>
 
@@ -602,18 +571,10 @@ perf_print_cycles(PERF_COUNTER_RUNTIME, "Runtime");</code></pre>
 </div>
 </div>
 
-<h3>Exam 2023 Q3: speed-up from a partial rewrite</h3>
-<div class="two">
-<div>
-<p>Profile: f1 12 365, f2 865 312, f3 71 392, main 1 123, total 950 192 cycles (the four add up exactly). Rewriting f3 makes it 8× faster, and f2 drops by 2 %.</p>
-<p><b>Reasons f2 gets faster without being touched:</b> the smaller/faster f3 evicts less of f2's code and data from the caches (less thrashing, fewer misses for f2); and f3 occupies the shared bus less, so f2 waits less for the bus.</p>
-<div class="trap"><b>Speed-up is old time / new time</b>Not the sum of the per-function factors. The 8× on f3 gives only about 9 % overall because f3 was 7.5 % of the run (Amdahl).</div>
-</div>
-<div class="panel">
-<div class="row"><label for="am3">f3 speed-up</label><input id="am3" type="number" value="8" step="0.5" style="width:6em"><label for="am2">f2 reduction %</label><input id="am2" type="number" value="2" step="0.5" style="width:6em"></div>
-<div id="amOut" class="res"></div>
-</div>
-</div>
+<h3>Speeding up one function: Amdahl and side effects</h3>
+<p>Overall speed-up = old time / new time = 1 / ((1 − p) + p / s), with p the fraction of run time spent in the part you make s times faster. Profile first: a big factor on a small hot spot buys little.</p>
+<p>Functions you did not touch can get faster too: a smaller, faster rewrite evicts less of their code and data from the caches (less thrashing) and occupies the shared bus less, so they wait less for it.</p>
+<div class="trap"><b>Speed-up is old time / new time</b>Not the sum of the per-function factors. 8× on a function that takes 7.5 % of the run gives only about 1.07× overall (Amdahl).</div>
 <details class="q"><summary>Why is "bus occupied 63.2 s of 83 s" not a contradiction with "CPU stalled 70.3 s"?</summary>They measure different things: the bus can carry an I$ refill while the CPU is stalled, and the CPU can be stalled waiting for the bus to become free (another master, e.g. the VGA burst). Overlaps and waits make the two numbers different.</details>
 <details class="q"><summary>You want the D$ miss count of draw_fractal. Which mask and what do you expect?</summary><code>PERF_DCACHE_MISS_MASK</code>. Roughly frame buffer size / line size = 2¹⁹ / 2⁵ = 16 384 (PW6 measured 16 386 for the accelerated version): every 32-byte line of the frame buffer misses once.</details>
 </div></section>
@@ -630,7 +591,7 @@ perf_print_cycles(PERF_COUNTER_RUNTIME, "Runtime");</code></pre>
 .fl .lb{background:none;font-family:"IBM Plex Sans";font-size:13px;color:var(--mute);text-align:left;padding-right:6px}
 </style>
 <section class="band ch" id="ch5"><div class="wrap">
-<span class="tag">Lecture 5 · exam 2023 Q4(d)</span>
+<span class="tag">Lecture 5</span>
 <h2>5 · Memories: what each kind costs you</h2>
 <p class="lead">SRAM is fast and big per bit, DRAM is dense but must be opened row by row and refreshed, flash keeps data but can only clear bits. Each property shows up as a number in your program's run time.</p>
 
@@ -694,9 +655,9 @@ perf_print_cycles(PERF_COUNTER_RUNTIME, "Runtime");</code></pre>
 <div class="one"><b>Facts to remember</b>Smaller memories are faster. SSRAM tops out around 16 MiB; SDRAM goes far bigger but needs a memory process. The processor-memory gap keeps growing, which is why chapters 7–9 exist.</div>
 </div>
 <div class="panel">
-<b>Burst timing (exam 2023 Q4 diagram)</b>
+<b>Burst timing (toy SDRAM: RAS→CAS 3, CAS latency 3, precharge 1)</b>
 <p class="small">RAS at cycle 0, CAS 3 cycles later, first data 3 cycles after CAS, one data word per cycle, then a precharge (PRC).</p>
-<div class="row"><label for="bN">Burst length</label><input id="bN" type="number" min="1" max="32" value="5" style="width:5em"><button class="btn" data-bn="5">exam: 5</button><button class="btn" data-bn="16">32 B line, 16-bit bus</button><button class="btn" data-bn="32">64 B line</button></div>
+<div class="row"><label for="bN">Burst length</label><input id="bN" type="number" min="1" max="32" value="5" style="width:5em"><button class="btn" data-bn="5">5 words</button><button class="btn" data-bn="16">32 B line, 16-bit bus</button><button class="btn" data-bn="32">64 B line</button></div>
 <div class="scroll"><div id="bTl" class="tl"></div></div>
 <div id="bRes" class="res"></div>
 </div>
@@ -823,7 +784,7 @@ if (k == 0xE0) vga_clear();</code></pre>
 </div>
 </div>
 <details class="q"><summary>Why does an exception handler save 30 registers when a C function saves only a few?</summary>A call happens where the compiler chose, so the caller already saved its caller-saved registers. An exception can strike between any two instructions; the interrupted code expects every register unchanged, and the C handler it calls may clobber any caller-saved register. So the assembly wrapper saves all of r2–r31 (124 bytes with r1 adjusted).</details>
-<details class="q"><summary>Why <code>l.addi r1,r1,16</code> after <code>l.rfe</code> in the 2023 exam ISR?</summary>On the course's CPU l.rfe has a delay slot (the lecture always writes <code>l.rfe; l.nop</code>), so this instruction executes before control returns: it frees the 16 bytes of stack the ISR reserved.</details>
+<details class="q"><summary>Why can an ISR put <code>l.addi r1,r1,16</code> right after <code>l.rfe</code>?</summary>On the course's CPU l.rfe has a delay slot (the lecture always writes <code>l.rfe; l.nop</code>), so this instruction executes before control returns: it frees the 16 bytes of stack the ISR reserved.</details>
 </div></section>
 <style>
 .addr{display:flex;font:14px "IBM Plex Mono",monospace;border-radius:8px;overflow:hidden;margin:8px 0;border:1px solid var(--line)}
@@ -861,7 +822,7 @@ if (k == 0xE0) vga_clear();</code></pre>
 .scn{display:flex;flex-wrap:wrap;gap:6px;margin:10px 0}
 </style>
 <section class="band ch" id="ch7"><div class="wrap">
-<span class="tag">Lecture 7 · PW4 (graded) · exam 2023 Q1(c), Q4</span>
+<span class="tag">Lecture 7 · PW4 (graded)</span>
 <h2>7 · Caches and scratch-pads: bring the data close</h2>
 <p class="lead">A scratch-pad is a small fast memory you manage by hand. A cache manages itself by keeping copies of memory lines, which is convenient until the access pattern fights the mapping, or a device needs the data the cache is still holding.</p>
 
@@ -883,7 +844,7 @@ if (k == 0xE0) vga_clear();</code></pre>
 <li><span class="w">Miss</span>: stall the CPU, fetch the line from main memory, copy it into the data memory, now it is a hit, continue.</li>
 </ol>
 <p>Uncacheable accesses (device registers, bit 30 set on our chip) bypass the cache. The I$ is simpler: read-only, and has no uncacheable mode.</p>
-<div class="one"><b>SPM vs cache in one sentence (exam Q1c)</b>An SPM is an address range the software explicitly fills and empties; a cache is invisible in the address map and decides by itself, through tags, which copies of main memory it holds.</div>
+<div class="one"><b>SPM vs cache in one sentence</b>An SPM is an address range the software explicitly fills and empties; a cache is invisible in the address map and decides by itself, through tags, which copies of main memory it holds.</div>
 </div>
 </div>
 
@@ -953,7 +914,7 @@ if (k == 0xE0) vga_clear();</code></pre>
 .bustl .tr span{position:absolute;top:0;bottom:0;border-radius:3px;font-size:11px;color:#fff;display:flex;align-items:center;justify-content:center;overflow:hidden;white-space:nowrap}
 </style>
 <section class="band ch" id="ch8"><div class="wrap">
-<span class="tag">Lecture 8 · PW5 · exam 2023 Q4</span>
+<span class="tag">Lecture 8 · PW5</span>
 <h2>8 · Bus, DMA, PIO and interrupts: talking to the outside</h2>
 <p class="lead">One shared bus, one master at a time. A DMA moves data so the CPU doesn't have to; a PIO connects pins; interrupts tell the CPU something happened so it doesn't have to keep asking. Each comes with a latency you can calculate.</p>
 
@@ -1023,7 +984,7 @@ if (k == 0xE0) vga_clear();</code></pre>
 .wds .f{background:var(--use-s)}.wds .b{background:var(--warn-s)}
 </style>
 <h3>Run it: copy 8 words with the CPU, then with the DMA</h3>
-<p class="small">Toy timing from the exam's SDRAM model (a transfer of n words costs 7 + n bus cycles), 5 cycles of loop overhead per word, 2 cycles per DMA register write. The real numbers differ; the shape of the result does not.</p>
+<p class="small">Toy SDRAM timing (a transfer of n words costs 7 + n bus cycles), 5 cycles of loop overhead per word, 2 cycles per DMA register write. The real numbers differ; the shape of the result does not.</p>
 <div class="legend"><span><i class="sw-u"></i>CPU working</span><span><i style="background:#6b7f93"></i>bus transfer</span><span><i style="background:var(--warn-s)"></i>word in the DMA's buffer</span><span><i class="sw-h"></i>not written yet</span></div>
 <div class="scn" id="dmaScn"></div>
 <div id="dmaSim"></div>
@@ -1065,18 +1026,6 @@ while (1) {
 <div class="panel" id="irqW"></div>
 <div class="trap"><b>Change SR with read-modify-write</b><code>SPR_WRITE(17, SPR_READ(17) | 0x4)</code>. Writing a constant would also overwrite SM (supervisor) and the cache-enable bits 3 and 4: <code>SPR_WRITE(17, 0x5)</code> switches both caches off. SPRs sit inside the CPU, so no swap_u32.</div>
 
-<h3>Exam 2023 Q4: how fast may the sensor interrupt?</h3>
-<div class="two">
-<div>
-<p>50 MHz CPU, 3 cycles from IRQ to the first ISR instruction, all caches hit, the sensor is uncacheable and each access to it takes 15 cycles. The main program needs 1 000 cycles per sample (including one poll). I$: 1 KB direct-mapped, 32 B lines. Stack in the SPM (single cycle).</p>
-<div class="row"><label for="qDev">Device access</label><input id="qDev" type="number" value="15" style="width:5em"><label for="qProc">Processing</label><input id="qProc" type="number" value="1000" style="width:6em"><label for="qClk">MHz</label><input id="qClk" type="number" value="50" style="width:5em"></div>
-<div class="row"><label><input type="checkbox" id="qAl"> worst case (e): ISR aliases the main program in the I$</label></div>
-<div id="qRes" class="res"></div>
-</div>
-<div class="scroll"><table class="isr" id="isrTab"></table></div>
-</div>
-<details class="q"><summary>(c) How many I$ lines does the ISR occupy?</summary>25 instructions × 4 B = 100 B, from 0xC8 to 0x12B. 32 B lines start at 0xC0, 0xE0, 0x100, 0x120: <b>4 lines</b> (it starts mid-line, so not ⌈100/32⌉ by luck but by addresses).</details>
-<details class="q"><summary>(d) Cycles to load one I$ line from the 16-bit SDRAM?</summary>32 B / 2 B = 16 bus words in one burst. From the diagram: RAS at 0, CAS at 3, data from cycle 6, one per cycle (6..21), then precharge: 3 + 3 + 16 + 1 = <b>23 cycles</b> (22 if you stop counting at the last data word; state your choice).</details>
 </div></section>
 <style>
 .gantt{display:grid;grid-template-columns:7.5em minmax(0,1fr);gap:5px 8px;align-items:center;font-size:13px;margin:8px 0}
@@ -1186,10 +1135,10 @@ for (k = 0; k &lt; 512; k++) {
 .tm div{border-top:3px solid var(--use);padding-top:8px}
 </style>
 <section class="band ch" id="ch10"><div class="wrap">
-<span class="tag">PW7 (graded, due 22 Dec) · on the exam</span>
+<span class="tag">PW7 (graded, due 22 Dec)</span>
 <h2>10 · Coroutines, a task manager, and two cores</h2>
 <p class="lead">A coroutine is a function that can pause in the middle and continue later with its local state intact, because it has its own stack. Switch stacks cooperatively and you have a tiny operating system; add a second core and every shared variable needs a lock.</p>
-<div class="trap"><b>About PW7</b>This chapter teaches every concept PW7 and the exam rely on, with toy examples. It does not answer the PW7 report questions or fill in the IMPLEMENT ME parts: the last section maps each question to the file and concept to study, so the answers stay yours.</div>
+<div class="trap"><b>About PW7</b>This chapter teaches every concept PW7 relies on, with toy examples. It does not answer the PW7 report questions or fill in the IMPLEMENT ME parts: the last section maps each question to the file and concept to study, so the answers stay yours.</div>
 
 <div class="two">
 <div>
@@ -1275,38 +1224,6 @@ for (k = 0; k &lt; 512; k++) {
 .qz.done .ex{display:block}
 #qzScore{font-weight:600}
 </style>
-<section class="band ch" id="exam"><div class="wrap">
-<span class="tag">Past exam 19.12.2023 · 30 points · use it for style, not for scope</span>
-<h2>The 2023 exam, solved with the reasoning shown</h2>
-<p class="lead">"Your way to come to your solution needs to be clearly visible." Every answer below shows the chain: definition, numbers from the statement, one line of arithmetic, unit.</p>
-<div class="two">
-<div>
-<h3>Q1 Theory (7 pts)</h3>
-<p><b>(a)</b> Read 0x22110000, expected 0x00001122.</p>
-<div class="ans">Byte order. The big-endian CPU read a little-endian device (or memory written by one) without conversion; the four bytes are reversed. Fix: <code>swap_u32()</code>.</div>
-<p><b>(b)</b> Data-coherence problem, and how it occurs with one CPU.</p>
-<div class="ans">A newer copy of a datum exists somewhere else in the system than where it is being used; it is a location problem, waiting does not fix it. Single-CPU examples: in the pipeline, a result still in E/M/W while the next instruction reads the stale register file (fixed by forwarding); a write-back D$ holds a dirty line while the VGA, the DMA or an LED controller reads the old copy in SDRAM (PW4 Task 4, PW6 flush); a DMA writes SDRAM while the D$ keeps an old copy.</div>
-<p><b>(c)</b> Cache vs scratch-pad.</p>
-<div class="ans">SPM: small fast memory mapped at its own addresses; software decides what is in it and moves data (CPU or DMA); deterministic, cheap (no tags). Cache: invisible in the address map, hardware decides via tag memory and replacement which lines it holds; transparent and automatic, but needs tags + FSM and can thrash.</div>
-<p><b>(d)</b> Two scenarios where the system (CPU, I$ and D$ on one bus) behaves as a Harvard machine.</p>
-<div class="ans">1) I$ hit and D$ hit in the same cycle: instruction fetch and data access proceed in parallel on separate paths. 2) I$ hit while the data side uses the bus (D$ miss or uncacheable peripheral access): instructions keep flowing from the I$ while data travels on the bus (symmetrically, a D$ hit during an I$ refill). Only when both sides need the bus does it act as Von Neumann.</div>
-</div>
-<div>
-<h3>Q2 Number formats (7 pts)</h3>
-<div class="ans">Worked in <a href="#ch3">chapter 3</a>: (a) x in Q3.29, b in Q1.31, accumulate the Q4.60 products in 64 bits, return Q3.29; (b) inline to remove call/return jumps, argument shuffling and caller-saved saves, and let the compiler optimise across; (c) the <code>myMult</code> code with XOR of signs, sum of exponents minus one bias, 64-bit product, one normalising shift.</div>
-<h3>Q3 Hot spots (5 pts)</h3>
-<div class="ans">(a) f3 = 71 392 / 8 = <b>8 924</b>; f2 = 865 312 × 0.98 = <b>848 006</b> (848 005.76).<br>(b) New total = 950 192 − (71 392 − 8 924) − (865 312 − 848 006) = 870 418. Speed-up = 950 192 / 870 418 = <b>1.09</b> (9 %).<br>(c) f3 no longer evicts as much of f2's code/data from the caches (fewer f2 misses); f3 occupies the bus less, so f2 waits less for it.</div>
-<h3>Q4 Back of the envelope (11 pts)</h3>
-<div class="ans">(a) 25 instructions in the ISR (including the delay slot of l.rfe). 23 take 1 cycle, the two sensor accesses (<code>l.sw 4(r2),r0</code>, <code>l.lwz r4,8(r2)</code>) take 15: 23 + 30 = 53. <code>l.slli r5,r2,2</code> uses r2 right after <code>l.lwz r2,0(r3)</code> loads it: a <b>load-use stall</b>, +1 even with forwarding (ch. 1). Plus 3 to enter: 53 + 1 + 3 = <b>57 cycles</b>. Write your assumptions on the exam: forwarding, 1 load-use stall, the l.rfe delay slot used, no extra flush after l.rfe (count one more if you assume the branch resolves in Execute with a single delay slot).<br>
-(b) Per sample: 57 + 1 000 = 1 057 cycles. 50·10⁶ / 1 057 = <b>≈ 47.3 kHz</b> maximum sample rate.<br>
-(c) 0xC8 to 0x12B: <b>4 lines</b> (0xC0, 0xE0, 0x100, 0x120).<br>
-(d) 32 B over a 16-bit bus = 16 words: RAS 0, CAS 3, data 6–21, PRC: <b>23 cycles</b>.<br>
-(e) Worst case each sample: the ISR misses its 4 lines (4 × 23 = 92) and afterwards the main program misses the 4 lines the ISR evicted (another 92): <b>+184 cycles</b>. 1 057 + 184 = 1 241 cycles → 50·10⁶ / 1 241 = <b>≈ 40.3 kHz</b>.</div>
-<p class="small">Interactive version with your own numbers in <a href="#ch8">chapter 8</a>.</p>
-</div>
-</div>
-</div></section>
-
 <section class="band ch" id="sheet"><div class="wrap">
 <span class="tag">Material for your 4 A4 sides</span>
 <h2>Cheat sheet: the numbers and rules that come back</h2>
@@ -1317,7 +1234,7 @@ for (k = 0; k &lt; 512; k++) {
 <div class="blk"><b>Memory map</b><ul><li>SDRAM 0x0 · flash 0x04000000 · UART 0x50000000 · VGA 0x50000020 · DMA 0x50000040 · 7-seg 0x50000060 · switches 0x50000080 · LEDs 0x50000800 · SPM 0xC0000000 · SSRAM 0xE0000000 · BIOS 0xF0000000</li><li>bit 30 set → uncacheable (0x4–0x7…, 0xC–0xF…); 0x8–0xB… non-coherent cacheable</li><li>CPU big-endian, devices little-endian → swap_u32</li><li>alignment: short even, int multiple of 4</li></ul></div>
 <div class="blk"><b>Fixed / floating point</b><ul><li>Qm.f: range ±2^(m−1), step 2^−f</li><li>Qa.b × Qc.d = Q(a+c).(b+d), 64-bit, then shift</li><li>IEEE single: 1 + 8 (excess-127) + 23, hidden 1</li><li>float mul: XOR signs, add exps − bias, mul mantissas, normalise once</li></ul></div>
 <div class="blk"><b>Caches</b><ul><li>offset = log₂(line), sets = size/(line·ways), index = log₂(sets), tag = 32 − index − offset</li><li>tag memory = lines × (tag + valid (+ dirty)) bits</li><li>misses of a scan ≈ bytes touched / line size</li><li>WT: memory always current, slow stores · WB: dirty bit, lazy write, coherence issue</li><li>replacement FIFO, LRU, PLRU · compulsory / capacity / conflict</li></ul></div>
-<div class="blk"><b>SDRAM and buses</b><ul><li>burst of N words: tRCD + CL + N (+1 precharge); exam: 3 + 3 + N + 1</li><li>line refill words = line bytes / bus width bytes</li><li>lecture: 64 B, 1 B at a time 448 cycles vs burst 38 (×11.8)</li><li>VGA line burst = 512/2 = 256 words, uninterruptible</li></ul></div>
+<div class="blk"><b>SDRAM and buses</b><ul><li>burst of N words: tRCD + CL + N (+1 precharge); toy model: 3 + 3 + N + 1</li><li>line refill words = line bytes / bus width bytes</li><li>lecture: 64 B, 1 B at a time 448 cycles vs burst 38 (×11.8)</li><li>VGA line burst = 512/2 = 256 words, uninterruptible</li></ul></div>
 <div class="blk"><b>Exceptions and interrupts</b><ul><li>exception: PC→EPCR, SR→ESR, vector, supervisor; l.rfe restores</li><li>syscall EPC = next instruction; K = insn &amp; 0xFFFF at EPC−4</li><li>3 gates: PIO mask · PICMR (SPR 0x4800) bit line · SR.IEE (bit 2, SPR 17)</li><li>handler must read the generator (read-and-clear) or IRQ fires forever</li><li>max rate = f / (entry + ISR + per-sample work)</li></ul></div>
 <div class="blk"><b>DMA and buffering</b><ul><li>DMA regs: mem addr, SPM addr, size (words), ctrl/status</li><li>ctrl bits 9..8: 00 burst size, 01 SPM→mem, 10 mem→SPM</li><li>single buffer: n(C+T); ping-pong: C + (n−1)·max(C,T) + T</li><li>flush D$ before DMA reads memory the CPU wrote</li></ul></div>
 <div class="blk"><b>Back-of-envelope habits</b><ul><li>write units on every number; cycles ↔ time via f</li><li>speed-up = old / new; Amdahl limits partial gains</li><li>state assumptions (+4.0 in Q3.29? PRC counted?) explicitly</li></ul></div>
@@ -1325,13 +1242,13 @@ for (k = 0; k &lt; 512; k++) {
 </div></section>
 
 <section class="band ch" id="quiz"><div class="wrap">
-<h2>Quiz: sixteen exam-style checks</h2>
+<h2>Quiz: sixteen self-checks</h2>
 <p class="lead">Click an answer; the explanation opens. <span id="qzScore"></span></p>
 <div id="quizBox"></div>
 <button class="btn" id="qzReset">Reset quiz</button>
 </div></section>
 <footer class="band" style="border-top:1px solid var(--line)"><div class="wrap">
-<p class="small">Built from your course folder: Lectures 1–9 (Dr. Theo Kluter), PW1–PW7 handouts, switches.pdf, your PW2 and PW4 reports, PW3/PW5 notes, PW6 answers, the 2023 exam, and the cs473 virtual-prototype sources (crt0.s, perf.h, cache.h, dma.h, locks.c). Numbers marked as yours were measured on your board; toy simulations are labelled as such.</p>
+<p class="small">Built from your course folder: Lectures 1–9 (Dr. Theo Kluter), PW1–PW7 handouts, switches.pdf, your PW2 and PW4 reports, PW3/PW5 notes, PW6 answers, and the cs473 virtual-prototype sources (crt0.s, perf.h, cache.h, dma.h, locks.c). Numbers marked as yours were measured on your board; toy simulations are labelled as such.</p>
 </div></footer>
 <script>
 {
@@ -1600,16 +1517,6 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
   ['fv','ff'].forEach(x => $(x).addEventListener('input', fl)); fl();
 }
 
-/* ---------- ch4 Amdahl ---------- */
-{
-  const am = () => {
-    const k = +$('am3').value || 1, r = +$('am2').value || 0;
-    const f = [12365, 865312, 71392, 1123], tot = 950192, n3 = f[2] / k, n2 = f[1] * (1 - r / 100), nt = tot - (f[2] - n3) - (f[1] - n2);
-    $('amOut').innerHTML = `f3: 71 392 / ${k} = <b>${fmt(Math.round(n3))}</b><br>f2: 865 312 × ${(1 - r / 100).toFixed(3)} = <b>${fmt(Math.round(n2))}</b><br>new total = ${fmt(Math.round(nt))} cycles<br>speed-up = 950 192 / ${fmt(Math.round(nt))} = <b>${(tot / nt).toFixed(3)}×</b><br><span class="small">upper bound if f3 took 0 cycles and f2 unchanged: ${(tot / (tot - f[2])).toFixed(3)}×</span>`;
-  };
-  ['am3','am2'].forEach(x => $(x).addEventListener('input', am)); am();
-}
-
 /* ---------- ch5 burst + flash ---------- */
 {
   const br = () => {
@@ -1836,20 +1743,6 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
   $('irqW').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; if (b.id === 'irqP') st.pressed = !st.pressed; else if (b.dataset.g) st[b.dataset.g] = !st[b.dataset.g]; draw(); });
   draw();
 }
-{
-  const ISR = [['l.addi r1,r1,-16',''],['l.sw 0x00(r1),r2','SPM'],['l.sw 0x04(r1),r3','SPM'],['l.sw 0x08(r1),r4','SPM'],['l.sw 0x0C(r1),r5','SPM'],['l.movhi r2,hi(sensorBase)',''],['l.ori r2,r2,lo(sensorBase)',''],['l.sw 4(r2),r0','dev'],['l.lwz r4,8(r2)','dev'],['l.movhi r3,hi(sensorDataStruct)',''],['l.ori r3,r3,lo(sensorDataStruct)',''],['l.lwz r2,0(r3)','D$'],['l.slli r5,r2,2','stall'],['l.addi r5,r5,r3',''],['l.addi r5,r5,8',''],['l.addi r2,r2,1',''],['l.andi r2,r2,0xFF',''],['l.sw 0(r3),r2','D$'],['l.sw 0(r5),r4','D$'],['l.lwz r2,0x00(r1)','SPM'],['l.lwz r3,0x04(r1)','SPM'],['l.lwz r4,0x08(r1)','SPM'],['l.lwz r5,0x0C(r1)','SPM'],['l.rfe',''],['l.addi r1,r1,16','delay slot']];
-  const run = () => {
-    const dev = +$('qDev').value || 0, proc = +$('qProc').value || 0, mhz = +$('qClk').value || 1, al = $('qAl').checked, line = 23;
-    let sum = 3; const rows = [['IRQ → first ISR instruction', 3, '']];
-    ISR.forEach(([t, k], n) => { const c = k === 'dev' ? dev : k === 'stall' ? 2 : 1; sum += c; rows.push([`${hx(0xC8 + n * 4, 3)} ${t}`, c, k === 'dev' ? 'sensor (uncached)' : k === 'stall' ? 'load-use stall: r2 comes from the l.lwz just before' : k]); });
-    const isr = sum; let extra = 0;
-    if (al) { extra = 8 * line; rows.push(['ISR I$ refills: 4 lines × 23', 4 * line, 'aliasing']); rows.push(['main program refills its 4 lines × 23', 4 * line, 'aliasing']); }
-    const per = isr + extra + proc, rate = mhz * 1e6 / per;
-    $('isrTab').innerHTML = `<thead><tr><th>Address · instruction</th><th class="n">Cycles</th><th>Note</th></tr></thead><tbody>${rows.map(r => `<tr><td>${esc(r[0])}</td><td class="n ${r[1] > 1 ? 'w' : ''}">${r[1]}</td><td>${esc(r[2])}</td></tr>`).join('')}</tbody>`;
-    $('qRes').innerHTML = `ISR: 3 + 23 × 1 + 1 load-use stall + 2 × ${dev} = <b>${isr} cycles</b><br>per sample: ${isr}${al ? ` + ${extra}` : ''} + ${proc} = ${per} cycles<br>max rate = ${mhz}·10⁶ / ${per} = <b>${(rate / 1000).toFixed(1)} kHz</b>`;
-  };
-  ['qDev','qProc','qClk','qAl'].forEach(x => $(x).addEventListener('input', run)); run();
-}
 
 /* ---------- ch9 gantt ---------- */
 {
@@ -1963,7 +1856,7 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
     $('hvW').innerHTML = `<div class="row"><span class="small">Instruction side</span>${IO.map(([k, l]) => `<button class="btn ${st.i === k ? 'on' : ''}" data-hi="${k}">${l}</button>`).join('')}</div>
       <div class="row"><span class="small">Data side</span>${DO.map(([k, l]) => `<button class="btn ${st.d === k ? 'on' : ''}" data-hd="${k}">${l}</button>`).join('')}</div>
       ${grid}<div class="gantt"><span>fetch side</span><div class="tr">${fLane}</div><span>data side</span><div class="tr">${dLane}</div></div><div class="res">${verdict}</div>
-      <p class="small">Costs from the 2023 exam: a 32 B line refill over the 16-bit SDRAM = 23 cycles, a sensor access = 15, a hit or SPM access = 1. Timeline scale: 46 cycles.</p>`;
+      <p class="small">Example costs: a 32 B line refill over the 16-bit SDRAM = 23 cycles, a sensor access = 15, a hit or SPM access = 1. Timeline scale: 46 cycles.</p>`;
   };
   $('hvW').addEventListener('click', e => { const t = e.target.closest('button'); if (!t) return; if (t.dataset.hi) st.i = t.dataset.hi; if (t.dataset.hd) st.d = t.dataset.hd; draw(); });
   draw();
@@ -2072,7 +1965,7 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
     const out = []; const snap = (phase, why, hl) => out.push({phase, why, hl, S: JSON.parse(JSON.stringify(st)),
       ctr: [['Cycles', st.cyc], ['Bus busy', st.bus], ['CPU copying', st.cpuBusy, 'w'], ['CPU free for work', st.cpuFree]]});
     const seg = (who, len, cls, t) => { st.log.push({a: st.cyc, z: st.cyc + len, who, cls, t}); st.cyc += len; };
-    snap('Start', `Copy ${N} words from a source buffer to a destination buffer in SDRAM, no data cache involved. Toy timing from the exam SDRAM model: a transfer of n words costs 7 + n bus cycles (RAS, CAS, n data, precharge).`, []);
+    snap('Start', `Copy ${N} words from a source buffer to a destination buffer in SDRAM, no data cache involved. Toy SDRAM timing: a transfer of n words costs 7 + n bus cycles (RAS, CAS, n data, precharge).`, []);
     if (!dma) {
       for (let k = 0; k < N; k++) {
         st.lane = {c: 'r', t: `read word ${k} · 1 word · ${burst(1)} cycles`}; st.cpu = `l.lwz r5,${k * 4}(r3): stalled`;
@@ -2387,12 +2280,12 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
 /* ---------- quiz ---------- */
 {
   const Q = [
-    ['You read 0x22110000 from a device; you expected 0x00001122. Most likely cause?', ['A cache coherence problem', 'Missing swap_u32 between big- and little-endian', 'Misaligned access', 'Sign extension'], 1, 'The bytes are reversed: the CPU is big-endian, devices are little-endian.'],
+    ['You write 0x11223344 to a device register and it receives 0x44332211. Most likely cause?', ['A cache coherence problem', 'Missing swap_u32 between big- and little-endian', 'Misaligned access', 'Sign extension'], 1, 'The bytes are reversed: the CPU is big-endian, devices are little-endian.'],
     ['Q8.24 × Q8.24 gives, before any shift:', ['Q8.24 in 32 bits', 'Q16.48 in 64 bits', 'Q16.24 in 40 bits', 'Q8.48 in 56 bits'], 1, 'Integer bits add, fraction bits add: Q16.48, which needs 64 bits. Shift right by 24 to return to Q8.24.'],
     ['After l.sys at 0x264, EPCR holds:', ['0x264', '0x268', 'the syscall vector 0x58', 'the handler address'], 1, 'The next instruction: the system call has done its job; returning to l.sys would loop.'],
     ['Which is NOT needed for SW2 to reach your interrupt handler?', ['PIO pressed mask bit 6', 'PICMR bit 3', 'SR.IEE', 'D-cache enabled'], 3, 'The three gates are the PIO mask, the PIC mask and SR.IEE. Caches are unrelated.'],
     ['8 KB direct-mapped cache, 32 B lines, 32-bit addresses. Index bits?', ['5', '7', '8', '13'], 2, '8192 / 32 = 256 lines = 256 sets → 8 index bits; offset 5; tag 19.'],
-    ['Exam-style SDRAM (RAS→CAS 3, CAS latency 3, precharge 1): a burst of 8 words takes', ['8 cycles', '11 cycles', '14 cycles', '15 cycles'], 3, '3 + 3 + 8 + 1 = 15. The burst amortises the 7-cycle overhead.'],
+    ['Toy SDRAM (RAS→CAS 3, CAS latency 3, precharge 1): a burst of 8 words takes', ['8 cycles', '11 cycles', '14 cycles', '15 cycles'], 3, '3 + 3 + 8 + 1 = 15. The burst amortises the 7-cycle overhead.'],
     ['A flash byte is programmed with 0xF0, then with 0x3C, without erase. It reads:', ['0x3C', '0xFC', '0x30', '0xCC'], 2, 'Programming only clears bits: 0xF0 AND 0x3C = 0x30.'],
     ['In PW3, raising the memory distance from 0 to 63 left which counter unchanged?', ['Stall cycles', 'Bus idle cycles', 'Instruction fetches', 'Runtime'], 2, 'The same instructions execute (518 739 429 fetches, 34 I$ misses); only stalls and runtime grow.'],
     ['Ping-pong buffering with DMA gains most when', ['compute time ≫ transfer time', 'transfer time is comparable to compute time', 'the data fits in the D$', 'the DMA uses burst size 1'], 1, 'Total goes from n(C+T) to about n·max(C,T): the gain is the smaller of the two, so it matters when both are of the same order.'],
@@ -2420,4 +2313,4 @@ bars('pw6bars', [['D$ write-back', 8.15, 'w', '8.15'], ['SPM + DMA, 1 buffer', 6
 }
 }
 </script>
-</body></html>
+
