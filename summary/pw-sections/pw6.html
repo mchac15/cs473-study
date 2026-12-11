@@ -1,0 +1,403 @@
+<style>
+#pw6 .pw6-chart{width:100%;max-width:560px;height:auto;display:block;margin:6px 0}
+#pw6 .pw6-chart text{font:12px "IBM Plex Sans",system-ui,sans-serif;fill:var(--ink)}
+#pw6 .pw6-chart .pw6-t{font-weight:600}
+#pw6 .pw6-chart .pw6-ax{fill:var(--mute);font-size:11px}
+#pw6 .pw6-chart .pw6-v{fill:var(--mute);font-family:"IBM Plex Mono",monospace;font-size:11px}
+#pw6 .pw6-grid{stroke:var(--line);stroke-width:1}
+#pw6 .pw6-bu{fill:var(--use-s);stroke:var(--use);stroke-width:1}
+#pw6 .pw6-bs{fill:var(--use)}
+#pw6 .pw6-bw{fill:var(--waste)}
+#pw6 .pw6-sw-bu{background:var(--use-s);border-color:var(--use)}
+#pw6 .pw6-curve{fill:none;stroke:var(--use);stroke-width:2}
+#pw6 .pw6-axis{stroke:var(--mute);stroke-width:1}
+#pw6 .pw6-mk{fill:var(--use);stroke:var(--bg);stroke-width:2}
+#pw6 .pw6-mk2{fill:var(--bg);stroke:var(--use);stroke-width:2}
+#pw6 .pw6-mkw{fill:var(--waste);stroke:var(--bg);stroke-width:2}
+#pw6 .pw6-cur{stroke:var(--waste);stroke-width:1.5;stroke-dasharray:4 3}
+#pw6 .pw6-poi{counter-reset:pw6p;list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:8px 18px}
+#pw6 .pw6-poi li{counter-increment:pw6p;border-top:1px solid var(--line);padding-top:6px;font-size:15px}
+#pw6 .pw6-poi li::before{content:counter(pw6p) " · ";color:var(--use);font-weight:700}
+#pw6 .pw6-form{display:grid;grid-template-columns:repeat(auto-fit,minmax(10em,1fr));gap:8px 12px;margin:8px 0}
+#pw6 .pw6-form label{display:flex;flex-direction:column;gap:3px}
+#pw6 .pw6-form input,#pw6 .pw6-form select{width:100%;font-family:"IBM Plex Mono",monospace}
+#pw6 .pw6-out{font:14px/1.55 "IBM Plex Mono",monospace;overflow-x:auto}
+#pw6 #pw6-writes{font-size:13px;white-space:nowrap;background:var(--bg);border:1px solid var(--line);border-radius:8px;padding:8px 10px}
+#pw6 .pw6-bits{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px;margin:8px 0;font-size:12px;text-align:center}
+#pw6 .pw6-bits span{border:1px solid var(--line);border-radius:5px;padding:4px 2px;background:var(--bg)}
+#pw6 .pw6-bits span.on{background:var(--waste-s);border-color:var(--waste);color:var(--ink);font-weight:600}
+#pw6 .pw6-bits span.ok{background:var(--use-s);border-color:var(--use)}
+#pw6 input[type=range]{width:100%;max-width:22em}
+</style>
+<section class="band ch" id="pw6"><div class="wrap">
+<span class="tag">PW6 · Lectures 8–9 (with L2, L4, L7) · DMA and compiler options</span>
+<h2>PW6 · DMA and compiler options: what the measurements are telling you</h2>
+<p class="lead">PW6 takes the Mandelbrot program you already know and changes two things: the compiler flag, then where the pixels go. Compiler flags change the instructions, and that only helps a program that is limited by computation. The accelerated version is limited by memory, and only changing the data path helps it: write each line into the scratch-pad, DMA it out in bursts, then overlap the DMA with the next line.</p>
+<ol class="pw6-poi">
+<li><b>Build and measure</b>: macro scope, makefile flags, program size, three runs</li>
+<li><b>-O levels</b>: why they matter for software and barely for the accelerated version</li>
+<li><b>Why the D$ is the wrong tool</b> for a frame buffer that is only written</li>
+<li><b>Programming the SPM DMA</b>: registers, control word, status bits, the polling idiom</li>
+<li><b>Burst size</b>: 256 vs 64 vs 16 words and what the bus pays per burst</li>
+<li><b>Ping-pong</b>: the correct loop, and when overlap can pay</li>
+</ol>
+
+<h3>1 · Building the variants and measuring them (PW6 §2.1–2.2)</h3>
+<div class="two">
+<div>
+<p><b>One source tree, two programs.</b> <code>main.c</code> builds the software fixed-point Mandelbrot by default, and builds the hardware-accelerated one (the custom instruction from the previous PW) if <code>__REALLY_FAST__</code> is defined (PW6 §2.1).</p>
+<ul>
+<li><code>#define __REALLY_FAST__</code> in <code>main.c</code> is seen <b>only by main.c</b>.</li>
+<li><code>CFLAGS ?= -D__OR1300__ -D__REALLY_FAST__</code> (makefile line 7) defines it <b>for every file</b>. This matters because <code>fractal_fxpt.c</code> is a separate file (PW6 §2.3 last task).</li>
+<li>The optimisation level is set on makefile line 39: <code>_CFLAGS += -DNDEBUG -Os</code>. From §2.3 on everything uses <b>-Os</b>.</li>
+</ul>
+<p><b>The measurement procedure</b> (PW6 §2.2): compile, upload, type <code>*i</code> for the program size, run with <code>**</code>, then reset, upload and run again twice. That gives three runs per configuration, a small sample. The caches are fixed for the whole PW: I$ 8 KB 4-way, D$ 8 KB direct-mapped write-back.</p>
+</div>
+<div>
+<div class="one"><b>Size from <code>*i</code></b>The size is printed in hex and counts <b>32-bit words</b>. The handout's spreadsheet formula is <code>=(HEX2DEC(A1)*4)/1024</code>: words × 4 = bytes, then ÷ 1024 = kB. Example: <code>0x1910</code> = 6 416 words = 25 664 B ≈ 25.1 kB.</div>
+<div class="trap"><b>Make does not see flag changes</b>Changing the makefile flags doesn't make the old object files out of date. Run <code>make clean</code> before you rebuild, or you measure a mix of the old and new builds (general knowledge, not from slides).</div>
+<p class="small">Why repeat a run? Profile on the target with representative conditions (L4 p.10). On this board the VGA's line bursts compete with the CPU for the bus, so cycle counts can vary a little between runs (inferred from PW6 §1.2 and ch8).</p>
+</div>
+</div>
+
+<h3>2 · Compiler optimisation levels (PW6 §2.2)</h3>
+<div class="two">
+<div>
+<figure style="margin:0">
+<svg class="pw6-chart" viewBox="0 0 400 466" role="img" aria-label="Three bar charts: -O0 is largest and slowest; from -O1 on all levels are within a few percent; -Os is smallest">
+<text class="pw6-t" x="0" y="12">Program size (code + data, kB)</text>
+<line class="pw6-grid" x1="96.0" y1="18" x2="96.0" y2="132"/>
+<text class="pw6-ax" x="96.0" y="144" text-anchor="middle">0</text>
+<line class="pw6-grid" x1="153.0" y1="18" x2="153.0" y2="132"/>
+<text class="pw6-ax" x="153.0" y="144" text-anchor="middle">10</text>
+<line class="pw6-grid" x1="210.0" y1="18" x2="210.0" y2="132"/>
+<text class="pw6-ax" x="210.0" y="144" text-anchor="middle">20</text>
+<line class="pw6-grid" x1="267.0" y1="18" x2="267.0" y2="132"/>
+<text class="pw6-ax" x="267.0" y="144" text-anchor="middle">30</text>
+<line class="pw6-grid" x1="324.0" y1="18" x2="324.0" y2="132"/>
+<text class="pw6-ax" x="324.0" y="144" text-anchor="middle">40</text>
+<text class="pw6-lb" x="92" y="36" text-anchor="end">-O0</text>
+<rect class="pw6-bw" x="96" y="25" width="219.4" height="14" rx="3"><title>-O0: 38.5 kB</title></rect>
+<text class="pw6-v" x="321.4" y="36">38.5 kB</text>
+<text class="pw6-lb" x="92" y="58" text-anchor="end">-O1</text>
+<rect class="pw6-bu" x="96" y="47" width="153.9" height="14" rx="3"><title>-O1: 27.0 kB</title></rect>
+<text class="pw6-v" x="255.9" y="58">27.0 kB</text>
+<text class="pw6-lb" x="92" y="80" text-anchor="end">-O2</text>
+<rect class="pw6-bu" x="96" y="69" width="156.8" height="14" rx="3"><title>-O2: 27.5 kB</title></rect>
+<text class="pw6-v" x="258.8" y="80">27.5 kB</text>
+<text class="pw6-lb" x="92" y="102" text-anchor="end">-O3 = -Ofast</text>
+<rect class="pw6-bu" x="96" y="91" width="165.9" height="14" rx="3"><title>-O3 = -Ofast: 29.1 kB</title></rect>
+<text class="pw6-v" x="267.9" y="102">29.1 kB</text>
+<text class="pw6-lb" x="92" y="124" text-anchor="end">-Os = -Oz</text>
+<rect class="pw6-bs" x="96" y="113" width="143.1" height="14" rx="3"><title>-Os = -Oz: 25.1 kB</title></rect>
+<text class="pw6-v" x="245.1" y="124">25.1 kB</text>
+<text class="pw6-t" x="0" y="170">Software Mandelbrot (M cycles)</text>
+<line class="pw6-grid" x1="96.0" y1="176" x2="96.0" y2="290"/>
+<text class="pw6-ax" x="96.0" y="302" text-anchor="middle">0</text>
+<line class="pw6-grid" x1="141.6" y1="176" x2="141.6" y2="290"/>
+<text class="pw6-ax" x="141.6" y="302" text-anchor="middle">500</text>
+<line class="pw6-grid" x1="187.2" y1="176" x2="187.2" y2="290"/>
+<text class="pw6-ax" x="187.2" y="302" text-anchor="middle">1000</text>
+<line class="pw6-grid" x1="232.8" y1="176" x2="232.8" y2="290"/>
+<text class="pw6-ax" x="232.8" y="302" text-anchor="middle">1500</text>
+<line class="pw6-grid" x1="278.4" y1="176" x2="278.4" y2="290"/>
+<text class="pw6-ax" x="278.4" y="302" text-anchor="middle">2000</text>
+<line class="pw6-grid" x1="324.0" y1="176" x2="324.0" y2="290"/>
+<text class="pw6-ax" x="324.0" y="302" text-anchor="middle">2500</text>
+<text class="pw6-lb" x="92" y="194" text-anchor="end">-O0</text>
+<rect class="pw6-bw" x="96" y="183" width="226.8" height="14" rx="3"><title>-O0: 2 487 M</title></rect>
+<text class="pw6-v" x="328.8" y="194">2 487 M</text>
+<text class="pw6-lb" x="92" y="216" text-anchor="end">-O1</text>
+<rect class="pw6-bu" x="96" y="205" width="47.7" height="14" rx="3"><title>-O1: 523 M</title></rect>
+<text class="pw6-v" x="149.7" y="216">523 M</text>
+<text class="pw6-lb" x="92" y="238" text-anchor="end">-O2</text>
+<rect class="pw6-bu" x="96" y="227" width="48.9" height="14" rx="3"><title>-O2: 536 M</title></rect>
+<text class="pw6-v" x="150.9" y="238">536 M</text>
+<text class="pw6-lb" x="92" y="260" text-anchor="end">-O3 = -Ofast</text>
+<rect class="pw6-bu" x="96" y="249" width="48.9" height="14" rx="3"><title>-O3 = -Ofast: 536 M</title></rect>
+<text class="pw6-v" x="150.9" y="260">536 M</text>
+<text class="pw6-lb" x="92" y="282" text-anchor="end">-Os = -Oz</text>
+<rect class="pw6-bs" x="96" y="271" width="48.2" height="14" rx="3"><title>-Os = -Oz: 529 M</title></rect>
+<text class="pw6-v" x="150.2" y="282">529 M</text>
+<text class="pw6-t" x="0" y="328">Accelerated Mandelbrot (M cycles)</text>
+<line class="pw6-grid" x1="96.0" y1="334" x2="96.0" y2="448"/>
+<text class="pw6-ax" x="96.0" y="460" text-anchor="middle">0</text>
+<line class="pw6-grid" x1="128.6" y1="334" x2="128.6" y2="448"/>
+<text class="pw6-ax" x="128.6" y="460" text-anchor="middle">2</text>
+<line class="pw6-grid" x1="161.1" y1="334" x2="161.1" y2="448"/>
+<text class="pw6-ax" x="161.1" y="460" text-anchor="middle">4</text>
+<line class="pw6-grid" x1="193.7" y1="334" x2="193.7" y2="448"/>
+<text class="pw6-ax" x="193.7" y="460" text-anchor="middle">6</text>
+<line class="pw6-grid" x1="226.3" y1="334" x2="226.3" y2="448"/>
+<text class="pw6-ax" x="226.3" y="460" text-anchor="middle">8</text>
+<line class="pw6-grid" x1="258.9" y1="334" x2="258.9" y2="448"/>
+<text class="pw6-ax" x="258.9" y="460" text-anchor="middle">10</text>
+<line class="pw6-grid" x1="291.4" y1="334" x2="291.4" y2="448"/>
+<text class="pw6-ax" x="291.4" y="460" text-anchor="middle">12</text>
+<line class="pw6-grid" x1="324.0" y1="334" x2="324.0" y2="448"/>
+<text class="pw6-ax" x="324.0" y="460" text-anchor="middle">14</text>
+<text class="pw6-lb" x="92" y="352" text-anchor="end">-O0</text>
+<rect class="pw6-bw" x="96" y="341" width="223.8" height="14" rx="3"><title>-O0: 13.74 M</title></rect>
+<text class="pw6-v" x="325.8" y="352">13.74 M</text>
+<text class="pw6-lb" x="92" y="374" text-anchor="end">-O1</text>
+<rect class="pw6-bu" x="96" y="363" width="133.5" height="14" rx="3"><title>-O1: 8.20 M</title></rect>
+<text class="pw6-v" x="235.5" y="374">8.20 M</text>
+<text class="pw6-lb" x="92" y="396" text-anchor="end">-O2</text>
+<rect class="pw6-bu" x="96" y="385" width="132.9" height="14" rx="3"><title>-O2: 8.16 M</title></rect>
+<text class="pw6-v" x="234.9" y="396">8.16 M</text>
+<text class="pw6-lb" x="92" y="418" text-anchor="end">-O3 = -Ofast</text>
+<rect class="pw6-bu" x="96" y="407" width="133.2" height="14" rx="3"><title>-O3 = -Ofast: 8.18 M</title></rect>
+<text class="pw6-v" x="235.2" y="418">8.18 M</text>
+<text class="pw6-lb" x="92" y="440" text-anchor="end">-Os = -Oz</text>
+<rect class="pw6-bs" x="96" y="429" width="132.7" height="14" rx="3"><title>-Os = -Oz: 8.15 M</title></rect>
+<text class="pw6-v" x="234.7" y="440">8.15 M</text>
+</svg>
+<figcaption class="small">Your measurements, drawn to scale, zero-based. Red: no optimisation. Filled blue: -Os, the level used for the rest of PW6. -O3 and -Ofast gave identical results, as did -Os and -Oz.</figcaption>
+</figure>
+</div>
+<div>
+<table><thead><tr><th>Flag</th><th>What gcc does (general knowledge, not from slides)</th></tr></thead><tbody>
+<tr><td><code>-O0</code></td><td>No optimisation. Every variable lives in its stack slot, with a load and a store around each use. Easiest to debug.</td></tr>
+<tr><td><code>-O1</code></td><td>Register allocation, dead-code removal, simple scheduling.</td></tr>
+<tr><td><code>-O2</code></td><td>Adds most optimisations that don't trade size for speed.</td></tr>
+<tr><td><code>-O3</code></td><td>Adds inlining, loop unrolling and vectorisation: bigger code.</td></tr>
+<tr><td><code>-Ofast</code></td><td>-O3 plus <code>-ffast-math</code> (relaxed IEEE floating point).</td></tr>
+<tr><td><code>-Os</code> / <code>-Oz</code></td><td>-O2 without the size-increasing passes. -Oz goes further for size.</td></tr>
+</tbody></table>
+<ul>
+<li><b>Software:</b> -O0 → -O1 is 4.75× (2 487 M → 523 M). -O0 keeps every variable in memory, so each use costs a load and a store.</li>
+<li><b>-O3 = -Ofast here</b> because the Mandelbrot code is fixed point. There is no floating-point math for <code>-ffast-math</code> to relax (inferred).</li>
+<li><b>Bigger isn't faster:</b> -O3 is the largest optimised build (29.1 kB) and no faster than -Os (25.1 kB). A plausible cause is pressure on the 8 KB I$ (a hypothesis, not measured).</li>
+<li><b>Accelerated:</b> from -O1 on, every level gives 8.15–8.20 M. The run is dominated by memory stalls (ch9: ~89 %). The compiler changes instructions, not the memory system.</li>
+</ul>
+</div>
+</div>
+<div class="one"><b>Remember</b>An optimisation flag can only remove instructions. If profiling (L4) shows the time goes to stalls, the fix is in the data path (SPM, DMA, bursts), not in the flags. Profile on the target, because the compiler optimises differently for each target (L4 p.10).</div>
+
+<h3>3 · Why the data cache is the wrong tool for the frame buffer (PW6 §2.3)</h3>
+<div class="two">
+<div>
+<p>The algorithm <b>only writes</b> pixels and never reads them back. With the write-back D$ (it allocates on a write miss, as the 16 386 misses show), each new 32 B line of the frame buffer costs:</p>
+<ol>
+<li>a <b>miss</b>: the CPU stalls while 8 words are read from SDRAM, and all 8 are then overwritten, so the read is <span class="w">wasted</span>;</li>
+<li>later an <b>eviction</b>: the dirty line is written back. This write is needed, because the VGA reads SDRAM.</li>
+</ol>
+<div class="scroll"><table><thead><tr><th>Per frame (512 KB)</th><th class="n">D$ write-back</th><th class="n">SPM + DMA (256)</th></tr></thead><tbody>
+<tr><td data-l="">Bytes over the bus</td><td class="n" data-l="D$">1 MB (½ wasted)</td><td class="n" data-l="DMA">512 KB</td></tr>
+<tr><td data-l="">Bus transactions</td><td class="n" data-l="D$">16 384 + 16 384</td><td class="n" data-l="DMA">512</td></tr>
+<tr><td data-l="">CPU pixel write</td><td class="n" data-l="D$">hit, or a miss stall</td><td class="n" data-l="DMA">1 cycle (SPM)</td></tr></tbody></table></div>
+<p class="small">Derived: 2¹⁹ B / 2⁵ B = 16 384 lines (measured 16 386 D$ misses). One DMA transfer per screen line: 512 lines × 1 KB. Model numbers, not measured bus counts.</p>
+</div>
+<div>
+<p>The SPM is a single-cycle memory on the data side (L7 p.2–3, PW6 §2.3) with a peripheral DMA built in: one phase, SPM → memory or memory → SPM (L8 p.12). The CPU writes one line (1 KB) into the SPM, then the DMA writes it to the frame buffer in long bursts. SDRAM likes long bursts, and nothing is read for nothing.</p>
+<div class="one"><b>Why it also saves energy (PW6 §2.4 question)</b>Half the SDRAM and bus traffic disappears (no useless line fills), SPM accesses cost less than SDRAM accesses, and fewer stalled cycles means the run finishes sooner.</div>
+<div class="trap"><b>The DMA bypasses the D$</b>Frame-buffer lines that are still dirty in the D$ (for example from clearing the screen) can be written back <b>after</b> the DMA, over the new pixels. Flush the D$ before the DMA phase. For memory → SPM, the mirror problem is stale cached copies.</div>
+</div>
+</div>
+
+<h3>4 · Programming the SPM DMA controller (PW6 §2.3)</h3>
+<div class="two">
+<div>
+<p>Base <code>0x50000040</code>. The registers are 32-bit words, and the device is little-endian, so every value passes through <code>swap_u32</code> (ch2). The SPM is 8 KB at <code>0xC0000000–0xC0001FFF</code>.</p>
+<table><thead><tr><th class="n">Word</th><th>Write</th><th>Read</th></tr></thead><tbody>
+<tr><td class="n">0</td><td>memory (SDRAM) start address</td><td>–</td></tr>
+<tr><td class="n">1</td><td>SPM start address</td><td>–</td></tr>
+<tr><td class="n">2</td><td>buffer size in <b>32-bit words</b></td><td>–</td></tr>
+<tr><td class="n">3</td><td>control</td><td>status</td></tr>
+</tbody></table>
+<p><b>Control</b>, bits 9..8: <code>00</code> set the burst size from bits 7..0 (value + 1 words) · <code>01</code> start SPM → memory · <code>10</code> start memory → SPM · <code>11</code> no-op. <b>Status</b>: bit 0 busy · 1 bus error (aborted, address unknown) · 2 memory address not word-aligned · 3 SPM address not word-aligned · 4 SPM range error. If any of bits 2–4 is set, start commands are ignored. Writing any register while busy causes a bus error. The DMA always raises an IRQ when done, but PW6 polls.</p>
+<div class="trap"><b>The handout's burst sizes</b>255 → 256 words = 1 KB, and 63 → 64 words = 256 B: both correct. But 15 → 16 words = <b>64 B</b>, not the "32 bytes, D$ line size" in the handout. A 32 B line would be burst value 7.</div>
+<div class="trap"><b>Size is in words</b>One line is 512 px × 2 B = 1 KB = <b>256</b> words, for the accelerated version (<code>uint32_t</code>, 2 px per write) and for the software one (<code>uint16_t</code>, 1 px per write) alike. Writing 512 here transfers two lines' worth.</div>
+</div>
+<div class="panel">
+<b>Run it: program the DMA, predict the status</b>
+<div class="row" id="pw6-pre"></div>
+<div class="pw6-form">
+<label>Memory address (hex)<input id="pw6-mem" value="0x00080000" spellcheck="false"></label>
+<label>SPM address (hex)<input id="pw6-spm" value="0xC0000000" spellcheck="false"></label>
+<label>Size (words)<input id="pw6-size" type="number" min="1" max="4096" value="256"></label>
+<label>Burst value (0–255)<input id="pw6-burst" type="number" min="0" max="255" value="255"></label>
+<label>Direction<select id="pw6-dir"><option value="1">SPM → memory</option><option value="2">memory → SPM</option></select></label>
+</div>
+<div class="pw6-out" id="pw6-writes"></div>
+<div class="pw6-bits" id="pw6-bits"></div>
+<p id="pw6-why" class="small" style="color:var(--ink)"></p>
+<p class="small">The memory address is an example (the real frame-buffer address depends on the program). The range check assumes that the last byte, SPM address + 4 × size − 1, must still be inside the SPM (inferred from PW6 §2.3).</p>
+</div>
+</div>
+
+<h3>5 · Burst size: same bytes, more bursts (PW6 §2.3)</h3>
+<div class="two">
+<div>
+<figure style="margin:0">
+<svg class="pw6-chart" viewBox="0 0 400 150" role="img" aria-label="Bar chart: D-cache 8.15 M cycles; SPM plus DMA single buffer 6.59 M with burst 256, 7.02 M with 64, 7.26 M with 16; ping-pong 5.17 M">
+<text class="pw6-t" x="0" y="12">Accelerated, -Os: run time (M cycles) · DMA bursts per frame</text>
+<line class="pw6-grid" x1="116.0" y1="18" x2="116.0" y2="132"/>
+<text class="pw6-ax" x="116.0" y="144" text-anchor="middle">0</text>
+<line class="pw6-grid" x1="172.7" y1="18" x2="172.7" y2="132"/>
+<text class="pw6-ax" x="172.7" y="144" text-anchor="middle">3</text>
+<line class="pw6-grid" x1="229.3" y1="18" x2="229.3" y2="132"/>
+<text class="pw6-ax" x="229.3" y="144" text-anchor="middle">6</text>
+<line class="pw6-grid" x1="286.0" y1="18" x2="286.0" y2="132"/>
+<text class="pw6-ax" x="286.0" y="144" text-anchor="middle">9</text>
+<text class="pw6-lb" x="112" y="36" text-anchor="end">D$ write-back</text>
+<rect class="pw6-bw" x="116" y="25" width="153.9" height="14" rx="3"><title>D$ write-back: 8.15 M</title></rect>
+<text class="pw6-v" x="275.9" y="36">8.15 M</text>
+<text class="pw6-lb" x="112" y="58" text-anchor="end">1 buf · burst 256</text>
+<rect class="pw6-bu" x="116" y="47" width="124.5" height="14" rx="3"><title>1 buf · burst 256: 6.59 M · 512 bursts</title></rect>
+<text class="pw6-v" x="246.5" y="58">6.59 M · 512 bursts</text>
+<text class="pw6-lb" x="112" y="80" text-anchor="end">1 buf · burst 64</text>
+<rect class="pw6-bu" x="116" y="69" width="132.6" height="14" rx="3"><title>1 buf · burst 64: 7.02 M · 2 048</title></rect>
+<text class="pw6-v" x="254.6" y="80">7.02 M · 2 048</text>
+<text class="pw6-lb" x="112" y="102" text-anchor="end">1 buf · burst 16</text>
+<rect class="pw6-bu" x="116" y="91" width="137.1" height="14" rx="3"><title>1 buf · burst 16: 7.26 M · 8 192</title></rect>
+<text class="pw6-v" x="259.1" y="102">7.26 M · 8 192</text>
+<text class="pw6-lb" x="112" y="124" text-anchor="end">ping-pong</text>
+<rect class="pw6-bs" x="116" y="113" width="97.7" height="14" rx="3"><title>ping-pong: 5.17 M</title></rect>
+<text class="pw6-v" x="219.7" y="124">5.17 M</text>
+</svg>
+<figcaption class="small">Your accelerated runs at -Os, to scale. The bursts per frame are derived: 512 lines × 256 words ÷ (burst + 1).</figcaption><div class="legend"><span><i class="sw-w"></i>D$ only</span><span><i class="pw6-sw-bu"></i>SPM + DMA, single buffer, polled</span><span><i class="sw-u"></i>ping-pong</span></div>
+</figure>
+</div>
+<div>
+<p>Every burst is a full bus transaction: request, wait for the arbiter (possibly behind a 256-word VGA burst), address phase, open an SDRAM row, then data (L8 p.5–6, ch5). Cutting a line into 4 or 16 bursts pays that overhead 4 or 16 times: 6.59 → 7.02 → 7.26 M.</p>
+<ul>
+<li>SPM + DMA with burst 256 beats the D$ by <b>1.24×</b> (8.15 / 6.59). D$ misses dropped from 16 386 to 1.</li>
+<li>It is still <b>~84 % stalled</b>: the CPU spins in the polling loop. Each poll is an uncached bus read of a device register, so the waiting shows up as stall cycles (inferred).</li>
+<li>Polling also costs energy and keeps the CPU from doing useful work (L8 p.15). An interrupt costs IRQ and ISR latency instead (L8 p.16).</li>
+</ul>
+<details class="q"><summary>How many DMA transfers and bursts per frame with burst value 63?</summary>One transfer per line: 512 transfers. Each transfer is 256 words / 64 = 4 bursts, so 2 048 bursts. With 255: 512 bursts. With 15: 8 192.</details>
+<details class="q"><summary>Why not always use the largest burst?</summary>It is the most efficient per byte, but a 256-word burst holds the shared bus for at least 256 cycles. Every other master waits behind it, including the CPU's own cache refills and the VGA, which has to fetch its line in time.</details>
+</div>
+</div>
+
+<h3>6 · Ping-pong: overlap the transfer with the next line (PW6 §2.4, L9 p.4–6)</h3>
+<div class="two">
+<div>
+<p>Two 1 KB buffers in the SPM (2 of its 8 KB): the CPU writes line k+1 into one while the DMA sends line k from the other. This is the handout's five steps, written the summary's way:</p>
+<pre><code>uint32_t *wr = (uint32_t *)0xC0000000;     /* write-buffer */
+uint32_t *dm = (uint32_t *)0xC0000400;     /* dma-buffer   */
+dma[3] = swap_u32(255);                    /* once: burst 256 words */
+dma[2] = swap_u32(256);                    /* once: 1 line = 256 words */
+for (k = 0; k &lt; 512; k++) {
+  compute_line(k, wr);                     /* 2. fill write-buffer */
+  uint32_t *t = wr; wr = dm; dm = t;       /* 3. swap pointers */
+  while (swap_u32(dma[3]) &amp; DMA_BUSY_BIT) ;  /* 4. prev. line gone */
+  dma[0] = swap_u32((uint32_t)&amp;frameBuffer[k*512]);
+  dma[1] = swap_u32((uint32_t)dm);         /* SPM address changes now */
+  dma[3] = swap_u32(DMA_FROM_SPM_TO_MEM);  /* 5. start, do NOT wait */
+}
+while (swap_u32(dma[3]) &amp; DMA_BUSY_BIT) ;    /* last line */</code></pre>
+<p class="small"><code>compute_line</code>, <code>DMA_BUSY_BIT</code> and <code>DMA_FROM_SPM_TO_MEM</code> stand in for your code and the constants in <code>dma.h</code>. Software version: same loop with <code>uint16_t *</code> buffers.</p>
+<div class="trap"><b>Where the wait goes</b>Step 4 must come before the next compute <b>and</b> before any register write. After the swap, <code>wr</code> is the buffer the DMA may still be reading, and writing a DMA register while it is busy is a bus error. Waiting right after the start (step 5) brings you back to the single-buffer version. Forgetting the final wait loses the last line, or leaves it out of the timing.</div>
+</div>
+<div>
+<div class="panel">
+<b>Run it: when does ping-pong pay?</b>
+<p class="small" style="margin:4px 0">n = 512 lines. Single buffer: n(C+T). Ping-pong: C + (n−1)·max(C,T) + T. The curve is their ratio against C/T, the compute time per line divided by the transfer time per line.</p>
+<div id="pw6-gain"></div>
+<div class="row"><label for="pw6-r">C / T</label><input type="range" id="pw6-r" min="-2" max="3" step="0.01" value="0"><span id="pw6-rv" class="mono"></span></div>
+<div id="pw6-gres" class="pw6-out"></div>
+</div>
+<p><b>Reading your numbers</b> (model estimate): 6.59 M / 512 ≈ 12 870 cycles per line = C + T. From 5.17 M = C + 511·max + T, max(C,T) ≈ 10 090 and min ≈ 2 780, so C/T ≈ 0.28 or 3.6. The totals alone can't say which. Both give the same 1.27× (the curve is symmetric). The 82 % stall after the change suggests that the CPU still waits, so T is the larger term and the bus is the bottleneck (inferred).</p>
+<p><b>Software:</b> about 527 M / 512 ≈ 1 M cycles of computing per line against a transfer of the order of 10 k cycles, so C/T ≈ 100 and the overlap can save at most ~1 %. You measured 529 M → 527 M.</p>
+</div>
+</div>
+<div class="one"><b>The rule (the handout's "this makes sense in the case that …")</b>Double buffering pays when compute and transfer per block are of the same order, and when the two don't fight over the same resource (the CPU computes in the SPM while the DMA uses the bus). The best case is C = T, a 2× gain. If either one dominates, the total is about n·max(C,T) and almost nothing changes.</div>
+<details class="q"><summary>The accelerated version gains only 1.27× from ping-pong although compute and transfer overlap. Why not 2×?</summary>Because C ≠ T. The total becomes ≈ n·max(C,T) instead of n·(C+T), so the gain is (C+T)/max(C,T) = 1 + min/max ≈ 1 + 2.8/10.1 ≈ 1.27. Only C = T gives 2×.</details>
+<details class="q"><summary>Is SPM address 0xC0001C00 with size 256 words a range error? And 0xC0001E00?</summary>0xC0001C00 + 1024 − 1 = 0xC0001FFF, the last SPM byte: fine. 0xC0001E00 + 1023 = 0xC00021FF lies outside the SPM: status bit 4 is set, and the start command is ignored. No transfer happens, so that line never reaches the frame buffer.</details>
+<details class="q"><summary>In the single-buffer version, which registers must be rewritten for every line?</summary>Only the memory address (the next frame-buffer line) and the start command. The burst size, the buffer size and the SPM address stay the same (PW6 §2.3: "specify once"). In ping-pong the SPM address alternates too.</details>
+<details class="q"><summary>Why does -O3 not beat -O1 for the accelerated Mandelbrot?</summary>The run is mostly memory stalls (D$ write-allocate misses and waiting behind VGA bursts). Optimisation removes instructions but leaves the memory traffic untouched.</details>
+</div></section>
+<script>
+(() => { try {
+  const $ = id => document.getElementById(id);
+  const hx = v => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(8, '0');
+  /* ---------- DMA register builder ---------- */
+  const SPM0 = 0xC0000000, SPM1 = 0xC0001FFF;
+  const presets = [
+    ['Line 0, burst 256', ['0x00080000', '0xC0000000', 256, 255, '1']],
+    ['Burst 16', ['0x00080000', '0xC0000000', 256, 15, '1']],
+    ['SPM misaligned', ['0x00080000', '0xC0000002', 256, 255, '1']],
+    ['Last 1 KB of SPM', ['0x00080000', '0xC0001C00', 256, 255, '1']],
+    ['Runs past SPM end', ['0x00080000', '0xC0001E00', 256, 255, '1']],
+    ['Size 512 (bug)', ['0x00080000', '0xC0000000', 512, 255, '1']]
+  ];
+  const ids = ['pw6-mem', 'pw6-spm', 'pw6-size', 'pw6-burst', 'pw6-dir'];
+  $('pw6-pre').innerHTML = presets.map((p, i) => `<button class="btn" type="button" data-pw6p="${i}">${p[0]}</button>`).join('');
+  $('pw6-pre').addEventListener('click', e => {
+    const b = e.target.closest('[data-pw6p]'); if (!b) return;
+    presets[+b.dataset.pw6p][1].forEach((v, i) => { $(ids[i]).value = v; });
+    dmaRender();
+  });
+  const parse = s => { const t = String(s).trim(); const v = /^0x/i.test(t) ? parseInt(t, 16) : parseInt(t, 10); return Number.isFinite(v) ? v >>> 0 : NaN; };
+  function dmaRender() {
+    const mem = parse($('pw6-mem').value), spm = parse($('pw6-spm').value);
+    const size = Math.max(1, Math.min(4096, parseInt($('pw6-size').value, 10) || 1));
+    const burst = Math.max(0, Math.min(255, parseInt($('pw6-burst').value, 10) || 0));
+    const dir = +$('pw6-dir').value;
+    if (Number.isNaN(mem) || Number.isNaN(spm)) { $('pw6-why').textContent = 'Enter the addresses as hex (0x…) or decimal.'; return; }
+    const end = spm + 4 * size - 1;
+    const st = [0, 0, mem & 3 ? 1 : 0, spm & 3 ? 1 : 0, (spm < SPM0 || spm > SPM1 || end > SPM1) ? 1 : 0];
+    const err = st[2] || st[3] || st[4];
+    const ctl = (dir << 8) >>> 0;
+    const bursts = Math.ceil(size / (burst + 1));
+    $('pw6-writes').innerHTML =
+      `while (status &amp; busy) ;      /* never write a busy DMA */<br>` +
+      `dma[3] = ${hx(burst)}  /* ctrl 00: burst ${burst + 1} words */<br>` +
+      `dma[0] = ${hx(mem)}  /* memory address */<br>` +
+      `dma[1] = ${hx(spm)}  /* SPM address */<br>` +
+      `dma[2] = ${hx(size)}  /* ${size} words = ${size * 4} B */<br>` +
+      `dma[3] = ${hx(ctl)}  /* ctrl ${dir === 1 ? '01: SPM → mem' : '10: mem → SPM'} */<br>` +
+      `<span style="color:var(--mute)">(each value written through swap_u32)</span>`;
+    const names = ['0 busy', '1 bus err', '2 mem align', '3 SPM align', '4 SPM range'];
+    const busy = err ? 0 : 1;
+    st[0] = busy;
+    $('pw6-bits').innerHTML = names.map((n, i) => `<span class="${i === 0 ? (busy ? 'ok' : '') : (st[i] ? 'on' : '')}">${n}<br><b>${st[i]}</b></span>`).join('');
+    let why;
+    if (err) {
+      const r = [];
+      if (st[2]) r.push(`memory address ${hx(mem)} has its low 2 bits ≠ 0`);
+      if (st[3]) r.push(`SPM address ${hx(spm)} has its low 2 bits ≠ 0`);
+      if (st[4]) r.push(spm < SPM0 || spm > SPM1 ? `SPM address ${hx(spm)} is outside 0xC0000000–0xC0001FFF` : `last byte ${hx(end)} is past the SPM end 0xC0001FFF`);
+      why = `<b class="w">No transfer:</b> ${r.join('; ')}. With any of bits 2–4 set the controller ignores the start command.`;
+    } else {
+      why = `<b class="u">Starts.</b> Right after the start the status reads busy = 1. ${size * 4} B in ${bursts} burst${bursts > 1 ? 's' : ''} of up to ${burst + 1} words, each paying arbitration and SDRAM set-up once.` +
+        (size !== 256 ? ` Note: one screen line is 256 words; ${size} words is ${(size / 256).toFixed(2)} lines.` : '') +
+        (burst === 15 ? ' Burst value 15 = 16 words = 64 B (not 32 B).' : '');
+    }
+    $('pw6-why').innerHTML = why;
+  }
+  ids.forEach(id => $(id).addEventListener('input', dmaRender));
+  dmaRender();
+
+  /* ---------- ping-pong gain curve ---------- */
+  const n = 512, X0 = 44, X1 = 388, Y0 = 186, Y1 = 16, L0 = -2, L1 = 3, S0 = 1, S1 = 2;
+  const S = r => n * (r + 1) / (r + (n - 1) * Math.max(r, 1) + 1);
+  const px = l => X0 + (l - L0) / (L1 - L0) * (X1 - X0);
+  const py = s => Y0 - (s - S0) / (S1 - S0) * (Y0 - Y1);
+  let d = '';
+  for (let l = L0; l <= L1 + 1e-9; l += 0.01) d += (d ? 'L' : 'M') + px(l).toFixed(1) + ',' + py(S(Math.pow(10, l))).toFixed(1);
+  let ax = '';
+  for (let l = L0; l <= L1; l++) ax += `<line class="pw6-grid" x1="${px(l)}" y1="${Y1}" x2="${px(l)}" y2="${Y0}"/><text class="pw6-ax" x="${px(l)}" y="${Y0 + 14}" text-anchor="middle">${Math.pow(10, l)}</text>`;
+  for (let s = 1; s <= 2.001; s += 0.25) ax += `<line class="pw6-grid" x1="${X0}" y1="${py(s)}" x2="${X1}" y2="${py(s)}"/><text class="pw6-ax" x="${X0 - 4}" y="${py(s) + 4}" text-anchor="end">${s.toFixed(2)}×</text>`;
+  const acc = 2780 / 10090, sw = 1.03e6 / 10090;
+  const mk = (r, cls, lab, dy, left) => `<circle class="${cls}" cx="${px(Math.log10(r)).toFixed(1)}" cy="${py(S(r)).toFixed(1)}" r="5"><title>${lab}: C/T ≈ ${r < 10 ? r.toFixed(2) : r.toFixed(0)}, ${S(r).toFixed(2)}×</title></circle><text x="${(px(Math.log10(r)) + (left ? -7 : 7)).toFixed(1)}" text-anchor="${left ? 'end' : 'start'}" y="${(py(S(r)) + dy).toFixed(1)}">${lab}</text>`;
+  $('pw6-gain').innerHTML = `<svg class="pw6-chart" viewBox="0 0 400 222" role="img" aria-label="Speed-up of ping-pong over a single buffer against C/T on a log axis: peaks at 2x when C equals T, falls to 1x when either term dominates. Accelerated PW6 run sits near 1.27x, software near 1.01x.">
+    ${ax}<line class="pw6-axis" x1="${X0}" y1="${Y0}" x2="${X1}" y2="${Y0}"/><line class="pw6-axis" x1="${X0}" y1="${Y1}" x2="${X0}" y2="${Y0}"/>
+    <path class="pw6-curve" d="${d}"/>
+    <text class="pw6-ax" x="${(X0 + X1) / 2}" y="216" text-anchor="middle">C / T (log scale) · left: transfer-bound · right: compute-bound</text>
+    ${mk(acc, 'pw6-mk', 'accelerated', 4, 1)}${mk(1 / acc, 'pw6-mk2', 'or this', -8)}${mk(sw, 'pw6-mk', 'software', -8)}
+    <g id="pw6-curg"></g></svg>`;
+  function gainRender() {
+    const l = +$('pw6-r').value, r = Math.pow(10, l), s = S(r);
+    $('pw6-rv').textContent = r < 1 ? r.toFixed(2) : r < 10 ? r.toFixed(1) : r.toFixed(0);
+    $('pw6-curg').innerHTML = `<line class="pw6-cur" x1="${px(l).toFixed(1)}" y1="${Y1}" x2="${px(l).toFixed(1)}" y2="${Y0}"/><circle class="pw6-mkw" cx="${px(l).toFixed(1)}" cy="${py(s).toFixed(1)}" r="6"/>`;
+    const C = r, T = 1, single = n * (C + T), pp = C + (n - 1) * Math.max(C, T) + T;
+    $('pw6-gres').innerHTML = `T = 1, C = ${$('pw6-rv').textContent}: single ${single.toFixed(0)} · ping-pong ${pp.toFixed(0)} · <b>${s.toFixed(2)}×</b><br>` +
+      (r < 0.8 ? '<span class="w">Transfer-bound:</span> the CPU finishes the line and waits for the DMA.' : r > 1.25 ? '<span class="u">Compute-bound:</span> the DMA is idle most of the time; the overlap hides little.' : 'Balanced: almost all transfer time is hidden, close to 2×.');
+  }
+  $('pw6-r').addEventListener('input', gainRender);
+  gainRender();
+} catch (e) { console.error('pw6', e); } })();
+</script>

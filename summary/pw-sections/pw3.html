@@ -1,0 +1,278 @@
+<style>
+#pw3 .pw3-fig{margin:10px 0 6px}
+#pw3 .pw3-fig svg{display:block;width:100%;min-width:520px;height:auto;font-family:"IBM Plex Sans",sans-serif}
+#pw3 .pw3-fig figcaption{font-size:14px;color:var(--mute);margin-top:4px}
+#pw3 svg .g{stroke:var(--line);stroke-width:1}
+#pw3 svg .ax{fill:var(--mute);font-size:13px}
+#pw3 svg .lb{fill:var(--ink);font-size:13px;font-weight:600}
+#pw3 svg .v{fill:var(--ink);font-size:13px;font-variant-numeric:tabular-nums}
+#pw3 svg .u{fill:var(--use)}
+#pw3 svg .w{fill:var(--waste)}
+#pw3 svg .b{fill:var(--mute)}
+#pw3 svg .i{fill:var(--panel2);stroke:var(--line)}
+#pw3 svg .ln{stroke:var(--waste);stroke-width:2}
+#pw3 svg .pt{fill:var(--waste);stroke:var(--bg);stroke-width:2}
+#pw3 svg .ref{stroke:var(--mute);stroke-width:1.5;stroke-dasharray:5 4}
+#pw3 .pw3-sw-b{background:var(--mute)}
+#pw3 .pw3-sw-i{background:var(--panel2)}
+#pw3 .pw3-tr{border-collapse:separate;border-spacing:2px;width:auto;font:13px "IBM Plex Mono",monospace;margin:6px 0}
+#pw3 .pw3-tr th,#pw3 .pw3-tr td{border:0;padding:4px 6px;text-align:center;min-width:2.2em;border-radius:4px;background:var(--panel2)}
+#pw3 .pw3-tr th{background:none;font-weight:600;color:var(--mute)}
+#pw3 .pw3-tr td.l{text-align:left;background:none;font-family:"IBM Plex Sans",sans-serif;color:var(--mute);white-space:nowrap}
+#pw3 .pw3-tr td.on{background:var(--use);color:#fff}
+#pw3 .pw3-tr td.wo{background:var(--waste);color:#fff}
+#pw3 .pw3-tr td.fut{background:none;color:var(--mute)}
+#pw3 .pw3-tr .now{outline:2px solid var(--warn);outline-offset:-1px}
+#pw3 .pw3-ctr{display:grid;grid-template-columns:repeat(auto-fit,minmax(9em,1fr));gap:6px;margin-top:8px;font-size:14px}
+#pw3 .pw3-ctr div{border:1px solid var(--line);border-radius:6px;padding:5px 8px;background:var(--bg)}
+#pw3 .pw3-ctr b{display:block;font:600 18px "IBM Plex Mono",monospace}
+#pw3 .pw3-ctr div.bump{border-color:var(--use);background:var(--use-s)}
+</style>
+<section class="band ch" id="pw3"><div class="wrap">
+<span class="tag">PW3 · Lecture 4 (profiling) · Lecture 5 (memories) · Lecture 6 (exceptions)</span>
+<h2>PW3 · Profiling and memory distance</h2>
+<p class="lead">PW3 puts hardware counters around the fixed-point Mandelbrot and then slows the SDRAM down on purpose. The lesson is in what stays constant: the program executes exactly the same instructions at every memory distance, so every extra cycle is a stall, and the stalls come from the bus and the SDRAM, not from the code. The second half of the handout (exception vectors and system calls) is covered in <a href="#ch6">chapter 6</a>; a task map is at the end of this section.</p>
+
+<h3>1 · The counter protocol: mask, start, stop, wait, print</h3>
+<div class="two">
+<div>
+<pre><code>/* only while counting is stopped */
+perf_set_mask(PERF_COUNTER_0, PERF_STALL_CYCLES_MASK |
+                              PERF_ICACHE_NOP_INSERTION_MASK);
+perf_set_mask(PERF_COUNTER_1, PERF_BUS_IDLE_MASK);
+perf_set_mask(PERF_COUNTER_2, PERF_INSTRUCTION_FETCH_MASK); /* added in §2.2 */
+perf_set_mask(PERF_COUNTER_3, PERF_ICACHE_MISS_MASK);       /* added in §2.2 */
+perf_memdist_set(25);        /* §2.3: 0 (default) … 63 */
+perf_start();                /* counters reset, runtime starts */
+draw_fractal(...);           /* the region you measure */
+perf_stop();
+/* wait ≥ 5 CPU cycles: the profiling module is pipelined */
+perf_print_cycles(PERF_COUNTER_0, "Stall cycles");
+perf_print_cycles(PERF_COUNTER_1, "Bus idle cycles");
+perf_print_cycles(PERF_COUNTER_RUNTIME, "Runtime cycles");
+perf_print_time(PERF_COUNTER_RUNTIME, "Runtime");
+...
+dcache_flush();              /* §2.1: the last command of main() */</code></pre>
+<p class="small">Counters 0 and 1 and the print calls are given in PW3 §2.2. Counters 2 and 3 are the student's additions; the mask names are as recorded in <a href="#ch4">ch. 4</a> from <code>perf.h</code>. <code>perf_memdist_set</code> is from PW3 §2.3.</p>
+</div>
+<div>
+<p><b>Hardware</b> (L4 p.13): one 64-bit timestamp counter (from reset), <b>eight programmable 64-bit event counters</b>, one 64-bit <b>runtime</b> counter (cycles between start and stop). Events include stall cycles, branch penalties, I$ misses, bus idle cycles.</p>
+<p><b>What a counter adds.</b> Each cycle, an event counter adds 1 if <i>any</i> event selected by its mask is active in that cycle (the masks are OR-ed, as recorded in ch. 4). So it counts <b>cycles</b>, not occurrences: a 20-cycle miss adds 20 to a "stall" counter and 1 to a "miss" counter (if the miss event lasts one cycle).</p>
+<p><b>Why counter 0 has two masks</b> (PW3 §2.2). When the fetch stage has no instruction yet (an I$ miss), it does <b>not</b> stall the pipeline: it inserts <code>l.nop</code>s. Those cycles are just as wasted, but the stall line stays low. "Wasted cycles" is therefore STALL | ICACHE_NOP_INSERTION.</p>
+<p><b>Why wait after stop.</b> The profiling module is pipelined (PW3 §2.2): read it straight after <code>perf_stop()</code> and the last few cycles may not be in the count yet.</p>
+<div class="one"><b>Counters count cycles where a condition holds</b>Never add two counters whose masks can be high in the same cycle and call it a total. OR the masks into one counter instead.</div>
+</div>
+</div>
+
+<h3>Run it: ten cycles, four counters</h3>
+<p class="small">Toy trace (made up to show the rules, not measured). Blue = useful, red = wasted. Step with the buttons and watch which counters move.</p>
+<div class="panel" id="pw3-trace">
+<div class="scroll"><table class="pw3-tr" id="pw3-tt"></table></div>
+<div class="pw3-ctr" id="pw3-ctr"></div>
+<div class="res" id="pw3-why"></div>
+<div class="row"><button class="btn" id="pw3-back">Back</button><button class="btn" id="pw3-next">Next cycle</button><button class="btn" id="pw3-all">Run to end</button><button class="btn" id="pw3-reset">Reset</button></div>
+</div>
+
+<h3>2 · Reading the PW3 numbers: every cycle is a fetch or a waste</h3>
+<div class="two">
+<div>
+<p><b>Your memdist-0 run</b> (from your PW3 notes, as recorded in <a href="#ch4">ch. 4</a>): <b>518 739 429</b> instruction fetches, <b>34</b> I$ misses, 9.07 M stall+nop cycles, 527.8 M runtime cycles.</p>
+<table><thead><tr><th>Quantity</th><th>How to get it</th><th class="n">memdist 0</th></tr></thead><tbody>
+<tr><td>Cycle identity</td><td>fetches + (stall | nop) = runtime</td><td class="n">518.74 + 9.07 = 527.8 M</td></tr>
+<tr><td>CPI</td><td>runtime / fetches</td><td class="n">1.017</td></tr>
+<tr><td>I$ miss rate</td><td>misses / fetches</td><td class="n">6.6 × 10⁻⁸</td></tr>
+<tr><td>Bus busy</td><td>runtime − bus idle</td><td class="n">148.7 M (28 %)</td></tr>
+<tr><td>Wall time</td><td>runtime / f<sub>CPU</sub></td><td class="n">≈ 8.9 s at 59.4 MHz</td></tr>
+</tbody></table>
+<p class="small">The 59.4 MHz clock is the one recorded from your PW2 report (<a href="#ch3">ch. 3</a>). <code>perf_print_time</code> does this conversion for you.</p>
+</div>
+<div>
+<p><b>Fetches vs misses: two different questions.</b> Fetches count <b>instructions executed</b> (dynamic count: 512 × 512 pixels × up to 64 iterations × a handful of instructions). Misses count <b>distinct code lines touched</b> that were not yet in the I$. The fixed-point hot loop fits the I$ easily, so every line misses exactly once (compulsory misses) and then stays: 34 misses for half a billion fetches.</p>
+<p>Code footprint of the measured region ≈ misses × I$ line size. With a 32-byte line that would be 34 × 32 ≈ 1.1 KB; the handout does not give the line size, so keep the formula, not the number.</p>
+<div class="trap"><b>"Only 34 misses, so the I$ doesn't matter"</b>Wrong conclusion. 34 misses is the <i>result</i> of the I$ being big enough. Lecture 4 ran the same fixed-point binary with no I$ and it took 512.2 s instead of 14.0 s (L4 p.7): every fetch then crosses the bus.</div>
+</div>
+</div>
+
+<h3>3 · Memory distance: slow the SDRAM, keep the program</h3>
+<div class="two">
+<div>
+<p><code>perf_memdist_set(N)</code> emulates a processor–memory gap (L5 p.14) by slowing SDRAM accesses: N = 0 runs the SDRAM at the CPU frequency, N = 63 makes one SDRAM clock last 63 CPU clocks (PW3 §2.3). Only SDRAM accesses get slower; the CPU, the caches and the bus clock stay the same.</p>
+<div class="scroll"><table><thead><tr><th class="n">N</th><th class="n">stall+nop</th><th class="n">bus idle</th><th class="n">runtime</th><th class="n">CPI</th><th class="n">bus busy</th><th class="n">Δstall per step of N</th></tr></thead><tbody>
+<tr><td class="n">0</td><td class="n">9.07 M</td><td class="n">379.1 M</td><td class="n">527.8 M</td><td class="n">1.017</td><td class="n">28 %</td><td class="n">–</td></tr>
+<tr><td class="n">5</td><td class="n">14.56 M</td><td class="n">313.1 M</td><td class="n">533.3 M</td><td class="n">1.028</td><td class="n">41 %</td><td class="n">1.10 M</td></tr>
+<tr><td class="n">25</td><td class="n">46.79 M</td><td class="n">217.3 M</td><td class="n">565.5 M</td><td class="n">1.090</td><td class="n">62 %</td><td class="n">1.61 M</td></tr>
+<tr><td class="n">63</td><td class="n">197.40 M</td><td class="n">203.6 M</td><td class="n">716.1 M</td><td class="n">1.380</td><td class="n">72 %</td><td class="n">3.96 M</td></tr>
+</tbody></table></div>
+<p class="small">Measured columns (stall, idle, runtime) are your PW3 numbers from ch. 4. CPI = runtime / 518.74 M; bus busy = (runtime − idle) / runtime; last column = Δstall / ΔN between consecutive rows. Fetches (518 739 429) and I$ misses (34) were the same at every N.</p>
+</div>
+<div>
+<figure class="pw3-fig"><div class="scroll">
+<svg viewBox="0 0 580 382" role="img" aria-label="Cycle breakdown per memory distance: useful fetch cycles stay at 518.7 million while stall cycles grow from 9.1 to 197.4 million; bus busy cycles grow from 148.7 to 512.5 million">
+<line x1="136.0" y1="28" x2="136.0" y2="356" class="g"/>
+<text x="136.0" y="372" text-anchor="middle" class="ax">0 M</text>
+<line x1="208.8" y1="28" x2="208.8" y2="356" class="g"/>
+<text x="208.8" y="372" text-anchor="middle" class="ax">150 M</text>
+<line x1="281.6" y1="28" x2="281.6" y2="356" class="g"/>
+<text x="281.6" y="372" text-anchor="middle" class="ax">300 M</text>
+<line x1="354.4" y1="28" x2="354.4" y2="356" class="g"/>
+<text x="354.4" y="372" text-anchor="middle" class="ax">450 M</text>
+<line x1="427.2" y1="28" x2="427.2" y2="356" class="g"/>
+<text x="427.2" y="372" text-anchor="middle" class="ax">600 M</text>
+<line x1="500.0" y1="28" x2="500.0" y2="356" class="g"/>
+<text x="500.0" y="372" text-anchor="middle" class="ax">750 M</text>
+<text x="4" y="62" class="lb">memdist 0</text>
+<text x="130" y="52" text-anchor="end" class="ax">CPU</text>
+<rect x="136" y="40" width="250.8" height="16" rx="3" class="u"><title>memdist 0: 518.74 M fetch cycles (an instruction delivered)</title></rect>
+<rect x="388.8" y="40" width="3.4" height="16" rx="3" class="w"><title>memdist 0: 9.07 M stall + l.nop cycles (counter 0)</title></rect>
+<text x="397.2" y="53" class="v">527.8 M</text>
+<text x="130" y="76" text-anchor="end" class="ax">bus</text>
+<rect x="136" y="64" width="71.2" height="16" rx="3" class="b"><title>memdist 0: bus busy 148.7 M = runtime - idle (28 %)</title></rect>
+<rect x="209.2" y="64" width="183.0" height="16" rx="3" class="i"><title>memdist 0: bus idle 379.1 M (counter 1)</title></rect>
+<text x="397.2" y="77" class="v">28 % busy</text>
+<text x="4" y="140" class="lb">memdist 5</text>
+<text x="130" y="130" text-anchor="end" class="ax">CPU</text>
+<rect x="136" y="118" width="250.8" height="16" rx="3" class="u"><title>memdist 5: 518.74 M fetch cycles (an instruction delivered)</title></rect>
+<rect x="388.8" y="118" width="6.1" height="16" rx="3" class="w"><title>memdist 5: 14.56 M stall + l.nop cycles (counter 0)</title></rect>
+<text x="399.8" y="131" class="v">533.3 M</text>
+<text x="130" y="154" text-anchor="end" class="ax">bus</text>
+<rect x="136" y="142" width="105.9" height="16" rx="3" class="b"><title>memdist 5: bus busy 220.2 M = runtime - idle (41 %)</title></rect>
+<rect x="243.9" y="142" width="151.0" height="16" rx="3" class="i"><title>memdist 5: bus idle 313.1 M (counter 1)</title></rect>
+<text x="399.8" y="155" class="v">41 % busy</text>
+<text x="4" y="218" class="lb">memdist 25</text>
+<text x="130" y="208" text-anchor="end" class="ax">CPU</text>
+<rect x="136" y="196" width="250.8" height="16" rx="3" class="u"><title>memdist 25: 518.74 M fetch cycles (an instruction delivered)</title></rect>
+<rect x="388.8" y="196" width="21.7" height="16" rx="3" class="w"><title>memdist 25: 46.79 M stall + l.nop cycles (counter 0)</title></rect>
+<text x="415.5" y="209" class="v">565.5 M</text>
+<text x="130" y="232" text-anchor="end" class="ax">bus</text>
+<rect x="136" y="220" width="168.0" height="16" rx="3" class="b"><title>memdist 25: bus busy 348.2 M = runtime - idle (62 %)</title></rect>
+<rect x="306.0" y="220" width="104.5" height="16" rx="3" class="i"><title>memdist 25: bus idle 217.3 M (counter 1)</title></rect>
+<text x="415.5" y="233" class="v">62 % busy</text>
+<text x="4" y="296" class="lb">memdist 63</text>
+<text x="130" y="286" text-anchor="end" class="ax">CPU</text>
+<rect x="136" y="274" width="250.8" height="16" rx="3" class="u"><title>memdist 63: 518.74 M fetch cycles (an instruction delivered)</title></rect>
+<rect x="388.8" y="274" width="94.8" height="16" rx="3" class="w"><title>memdist 63: 197.4 M stall + l.nop cycles (counter 0)</title></rect>
+<text x="488.5" y="287" class="v">716.1 M</text>
+<text x="130" y="310" text-anchor="end" class="ax">bus</text>
+<rect x="136" y="298" width="247.7" height="16" rx="3" class="b"><title>memdist 63: bus busy 512.5 M = runtime - idle (72 %)</title></rect>
+<rect x="385.7" y="298" width="97.8" height="16" rx="3" class="i"><title>memdist 63: bus idle 203.6 M (counter 1)</title></rect>
+<text x="488.5" y="311" class="v">72 % busy</text>
+</svg></div>
+<figcaption><span class="legend"><span><i class="sw-u"></i>fetch (useful)</span><span><i class="sw-w"></i>stall + l.nop</span><span><i class="pw3-sw-b"></i>bus busy</span><span><i class="pw3-sw-i"></i>bus idle</span></span>Same time axis for every bar. The blue part never moves: identical instruction stream. Runtime grows by exactly the red part. Hover a bar for its value.</figcaption>
+</figure>
+</div>
+</div>
+
+<div class="two">
+<div>
+<figure class="pw3-fig"><div class="scroll">
+<svg viewBox="0 0 580 292" role="img" aria-label="Stall cycles versus memory distance: 9.1, 14.6, 46.8 and 197.4 million at memdist 0, 5, 25 and 63; the curve bends upward, far above the straight line extrapolated from the first two points">
+<line x1="64" y1="250.0" x2="540" y2="250.0" class="g"/><text x="58" y="254.0" text-anchor="end" class="ax">0 M</text>
+<line x1="64" y1="192.5" x2="540" y2="192.5" class="g"/><text x="58" y="196.5" text-anchor="end" class="ax">50 M</text>
+<line x1="64" y1="135.0" x2="540" y2="135.0" class="g"/><text x="58" y="139.0" text-anchor="end" class="ax">100 M</text>
+<line x1="64" y1="77.5" x2="540" y2="77.5" class="g"/><text x="58" y="81.5" text-anchor="end" class="ax">150 M</text>
+<line x1="64" y1="20.0" x2="540" y2="20.0" class="g"/><text x="58" y="24.0" text-anchor="end" class="ax">200 M</text>
+<text x="64.0" y="268" text-anchor="middle" class="ax">0</text>
+<text x="101.8" y="268" text-anchor="middle" class="ax">5</text>
+<text x="252.9" y="268" text-anchor="middle" class="ax">25</text>
+<text x="540.0" y="268" text-anchor="middle" class="ax">63</text>
+<text x="302.0" y="288" text-anchor="middle" class="ax">memory distance N (CPU cycles per SDRAM cycle)</text>
+<line x1="64.0" y1="239.6" x2="540.0" y2="160.0" class="ref"/>
+<text x="536.0" y="178.0" text-anchor="end" class="ax">straight line through 0 and 5: 78 M at 63</text>
+<polyline fill="none" class="ln" points="64.0,239.6 101.8,233.3 252.9,196.2 540.0,23.0"/>
+<circle cx="64.0" cy="239.6" r="5" class="pt"><title>memdist 0: 9.07 M stall cycles, runtime 527.8 M</title></circle>
+<circle cx="101.8" cy="233.3" r="5" class="pt"><title>memdist 5: 14.56 M stall cycles, runtime 533.3 M</title></circle>
+<circle cx="252.9" cy="196.2" r="5" class="pt"><title>memdist 25: 46.79 M stall cycles, runtime 565.5 M</title></circle>
+<circle cx="540.0" cy="23.0" r="5" class="pt"><title>memdist 63: 197.4 M stall cycles, runtime 716.1 M</title></circle>
+<text x="530.0" y="27.0" text-anchor="end" class="v">197.4 M</text>
+<text x="252.9" y="184.2" text-anchor="middle" class="v">46.8 M</text>
+<text x="105.8" y="221.3" text-anchor="start" class="v">14.6 M</text>
+</svg></div>
+<figcaption>Stall + l.nop cycles against N, measured points joined. The dashed line extends the 0→5 slope: if each SDRAM access just took N times longer, you would land near 78 M at N = 63, not 197 M.</figcaption>
+</figure>
+</div>
+<div>
+<p><b>What you observe.</b> (1) Fetches and I$ misses are constant: same program, same instructions. (2) Runtime − fetches = stall cycles at every N, so the whole slowdown is waiting. (3) Small N barely hurts (+1 % at N = 5), N = 63 costs +36 %. (4) The cost per step of N grows (1.1 → 1.6 → 4.0 M per step): super-linear.</p>
+<p><b>How to explain it.</b> The CPU itself rarely needs SDRAM in this loop: the code sits in the I$ (34 misses) and the loop works in registers. What remains is the frame buffer: 512 × 512 RGB565 = 512 KB, 64× the D$, so the pixel writes miss in the D$ and go to SDRAM. The other customer is the <b>VGA controller</b>, a bus master that fetches every screen line as one burst of nrOfPixelsPerLine / 2 words (PW3 §1.3), 256 words here, which the CPU cannot interrupt (<a href="#ch8">ch. 8</a>).</p>
+<p>A larger N stretches every SDRAM transfer. A VGA burst then holds the bus longer (bus busy rises from 28 % to 72 % of the run), so a CPU miss is <b>both</b> more likely to arrive while the bus is taken <b>and</b> waits longer when it does, on top of its own slower refill. Two factors that each grow with N multiply, which is why the curve bends up. (Explanation inferred from PW3 §1.3 and §2.3; the handout asks for it but does not give it.)</p>
+</div>
+</div>
+<div class="one"><b>The memory distance only shows up where the program touches SDRAM</b>Code that lives in the caches does not care about N. A loop that streams through memory (or shares the bus with a VGA that does) pays for every step of N, and more than linearly once the bus gets crowded.</div>
+<details class="q"><summary>Who occupies the bus at memdist 0? Estimate the CPU's own share.</summary>Bus busy = 527.8 − 379.1 = 148.7 M cycles. The CPU's own traffic: 34 I$ refills plus about 2¹⁹ / 2⁵ = 16 384 D$ line misses on the frame buffer (one per 32-byte line; PW6 measured 16 386), each a line read plus possibly a dirty write-back, i.e. tens of bus cycles each: well under 1 M cycles in total. So almost all of the 148.7 M busy cycles are the VGA refreshing the screen (inferred; line size and write policy as recorded in ch. 7 and ch. 9).</details>
+<details class="q"><summary>Bus idle went from 217.3 M (N = 25) to 203.6 M (N = 63) but runtime jumped by 150 M. Contradiction?</summary>No. Idle is an absolute count; the run got longer, so the busy share went from 62 % to 72 %. The extra 150 M runtime cycles are almost all bus-busy cycles: slower SDRAM transfers occupying the bus while the CPU waits.</details>
+<details class="q"><summary>Why does the runtime grow by exactly the stall count, and not by fetches too?</summary>Every runtime cycle either delivers an instruction (counted as a fetch) or does not (stall or inserted l.nop, counter 0). The fetch count depends only on the instructions executed, which N does not change. So Δruntime = Δ(stall | nop).</details>
+
+<h3>4 · Traps when measuring</h3>
+<div class="two">
+<div>
+<div class="trap"><b>Profiling on the wrong machine</b>The counters say nothing useful unless the hardware they run on is the target's (L4 p.9–10). Change the cache size and the hot spot moves: fixed point 71.0 s with a 1 KiB I$, 14.0 s with 2 KiB, stack in SPM in both (L4 p.7–8).</div>
+<div class="trap"><b>Reading before the pipeline drains</b>After <code>perf_stop()</code> wait at least 5 CPU cycles (PW3 §2.2). Set masks before <code>perf_start()</code>; <code>perf_start()</code> resets the counts (recorded in ch. 4 from <code>perf.h</code>).</div>
+</div>
+<div>
+<div class="trap"><b>Forgetting <code>dcache_flush()</code></b>The handout requires it as the last command of <code>main()</code> (PW3 §2.1). The D$ is write-back: the last pixels written live only in the cache, and the VGA reads SDRAM, so without the flush part of the image never appears. Keep it outside the measured region if you only want the computation's cost (inferred from PW3 §2.1 and L7).</div>
+<div class="trap"><b>Representative input</b>One fractal window, one n_max: a data set may never exercise some code or hammer a corner case ("garbage in, garbage out", L4 p.10). The 34 misses and 518.7 M fetches belong to this input only.</div>
+</div>
+</div>
+
+<h3>5 · The other half of PW3: exception vectors and system calls</h3>
+<p>PW3 §2.4 and §2.5 are explained with the mechanism, your board addresses and a step-through in <a href="#ch6">chapter 6</a>. Here is where each task's answer lives.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Task (PW3)</th><th>Short answer</th><th>Details</th></tr></thead><tbody>
+<tr><td data-l="Task">§2.4.1 role of EPC</td><td data-l="Answer">On an exception the hardware saves the PC in EPC (EPCR) and SR in ESR; <code>l.rfe</code> restores them. EPC is where execution resumes.</td><td data-l="Where"><a href="#ch6">ch. 6</a> "Exceptions"</td></tr>
+<tr><td data-l="Task">§2.4.2 where are the vectors, <code>.global _vectors</code></td><td data-l="Answer">In <code>crt0.s</code>, as a table of handler addresses; <code>.global</code> exports the label to the linker so C files can refer to it.</td><td data-l="Where">ch. 6 "The linker glue"</td></tr>
+<tr><td data-l="Task">§2.4.3 <code>_exception_handler</code>, <code>l.rfe</code></td><td data-l="Answer">One shared routine: save all registers, call the C handler from <code>_vectors</code>, restore, <code>l.rfe</code> (L6 p.11–12).</td><td data-l="Where">ch. 6 stepper</td></tr>
+<tr><td data-l="Task">§2.4.4 <code>extern</code></td><td data-l="Answer">Declares <code>_vectors</code> in C without allocating it; the definition is the <code>.global</code> label in crt0.s.</td><td data-l="Where">ch. 6 "The linker glue"</td></tr>
+<tr><td data-l="Task">§2.4.5 exceptions from <code>l.lwz</code>, <code>volatile</code></td><td data-l="Answer">Alignment (addr not a multiple of 4) and bus error (address in a memory hole). <code>volatile</code> keeps the compiler from deleting or moving the asm.</td><td data-l="Where">ch. 6 "Decoding the syscall number"</td></tr>
+<tr><td data-l="Task">§2.4.6 own <code>my_</code> handler</td><td data-l="Answer">In <code>exceptions.c</code>: <code>_vectors[EXCEPTION_…] = my_handler;</code> (only there, never in crt0.s or exception.c).</td><td data-l="Where">PW3 §2.4.6</td></tr>
+<tr><td data-l="Task">§2.5.1–4 <code>SYSCALL(0xAA)</code>, EPC, decode</td><td data-l="Answer">EPC points to the instruction <b>after</b> <code>l.sys</code> (your run: l.sys at 0x264, EPC 0x268). The syscall is at EPC − 4; number = insn &amp; 0xFFFF; 0xE0 clears the VGA screen.</td><td data-l="Where">ch. 6 "Run it: SYSCALL(0xAA)"</td></tr>
+<tr><td data-l="Task">§2.5.5–6 <code>__weak</code>, same name</td><td data-l="Answer">The library handlers are weak; your strong <code>system_call_handler</code> replaces them at link time, no duplicate-symbol error, vector unchanged.</td><td data-l="Where">ch. 6 "The linker glue"</td></tr>
+</tbody></table></div>
+<details class="q"><summary>Your counter 0 reads 0 for a whole run that clearly took millions of cycles. Name two causes.</summary>The mask was set while counting was running (it must be set while stopped), or it was printed straight after <code>perf_stop()</code> without the ≥ 5-cycle wait (pipelined module). A third: the measured region contains no stalls at all, which for Mandelbrot with a frame buffer in SDRAM is not plausible.</details>
+<details class="q"><summary>You set counter 0 to STALL only (no NOP_INSERTION) and run with no I$. What happens to "fetches + counter 0 = runtime"?</summary>It breaks: every I$ miss now inserts l.nop cycles that are neither fetches nor counted stalls, so fetches + counter 0 falls short of runtime by the l.nop cycles. That gap is exactly why PW3 ORs the two masks.</details>
+</div></section>
+<script>
+(() => { try {
+  const el = id => document.getElementById(id);
+  if (!el('pw3-tt')) return;
+  /* toy trace: F fetch delivered, S pipeline stall, N l.nop inserted, I bus idle */
+  const T = [
+    {F:1,S:0,N:0,I:1, w:'An instruction comes from the I$: fetch +1, bus not used: bus idle +1.'},
+    {F:1,S:0,N:0,I:1, w:'Same again. Runtime counts every cycle between start and stop.'},
+    {F:0,S:0,N:1,I:0, w:'I$ miss: the fetch stage has no instruction, so it inserts an l.nop. The pipeline is not stalled, so only the NOP_INSERTION event is high. Counter 0 still +1 because its mask includes it. The refill uses the bus.'},
+    {F:0,S:0,N:1,I:0, w:'Refill continues: another inserted l.nop, bus busy.'},
+    {F:1,S:0,N:0,I:1, w:'Line arrived, instructions flow again.'},
+    {F:0,S:1,N:0,I:0, w:'A store misses in the D$ and the pipeline stalls while the line moves over the bus.'},
+    {F:0,S:1,N:1,I:0, w:'Both events high in one cycle (stall and l.nop insertion). Counter 0 adds 1, not 2: the masks are OR-ed, it counts cycles.'},
+    {F:1,S:0,N:0,I:0, w:'The CPU works from its caches while another master (the VGA) holds the bus: bus busy is not CPU stall.'},
+    {F:1,S:0,N:0,I:0, w:'Still a VGA burst on the bus, the CPU does not care: its code and data are cached.'},
+    {F:1,S:0,N:0,I:1, w:'End. Check: fetches (6) + counter 0 (4) = runtime (10). Every cycle is useful or wasted.'}
+  ];
+  const rows = [['F','fetch delivered'],['S','stall event'],['N','l.nop inserted'],['I','bus idle']];
+  let k = 0;
+  const draw = () => {
+    let h = '<tr><th></th>' + T.map((_, i) => `<th class="${i === k - 1 ? 'now' : ''}">${i + 1}</th>`).join('') + '</tr>';
+    rows.forEach(([key, lab]) => {
+      h += `<tr><td class="l">${lab}</td>` + T.map((c, i) => {
+        if (i >= k) return '<td class="fut">·</td>';
+        const v = c[key]; const cls = v ? (key === 'F' || key === 'I' ? 'on' : 'wo') : '';
+        return `<td class="${cls} ${i === k - 1 ? 'now' : ''}">${v}</td>`;
+      }).join('') + '</tr>';
+    });
+    el('pw3-tt').innerHTML = h;
+    const done = T.slice(0, k), last = T[k - 1] || {};
+    const sum = f => done.reduce((a, c) => a + f(c), 0);
+    const C = [
+      ['Counter 0 · STALL | NOP', sum(c => (c.S | c.N)), last.S | last.N],
+      ['Counter 1 · BUS_IDLE', sum(c => c.I), last.I],
+      ['Counter 2 · FETCH', sum(c => c.F), last.F],
+      ['Runtime', k, k ? 1 : 0]
+    ];
+    el('pw3-ctr').innerHTML = C.map(([n, v, b]) => `<div class="${b ? 'bump' : ''}">${n}<b>${v}</b></div>`).join('');
+    el('pw3-why').textContent = k ? `Cycle ${k}: ${T[k - 1].w}` : 'Press "Next cycle". perf_start() has just reset every counter to 0.';
+    el('pw3-back').disabled = k === 0; el('pw3-next').disabled = el('pw3-all').disabled = k === T.length;
+  };
+  el('pw3-next').addEventListener('click', () => { if (k < T.length) { k++; draw(); } });
+  el('pw3-back').addEventListener('click', () => { if (k > 0) { k--; draw(); } });
+  el('pw3-all').addEventListener('click', () => { k = T.length; draw(); });
+  el('pw3-reset').addEventListener('click', () => { k = 0; draw(); });
+  draw();
+} catch (e) { console.error('pw3', e); } })();
+</script>

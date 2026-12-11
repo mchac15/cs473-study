@@ -1,0 +1,345 @@
+<style>
+#pw4 figure{margin:12px 0 16px}
+#pw4 figure svg{display:block;width:100%;height:auto;max-width:640px}
+#pw4 figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:72ch}
+#pw4 .tx{fill:var(--ink);font:12px "IBM Plex Sans",system-ui,sans-serif}
+#pw4 .tx.s{font-size:11px}
+#pw4 .tx.b{font-weight:600}
+#pw4 .tx.m{fill:var(--mute)}
+#pw4 .tx.on{fill:#fff;font-weight:600}
+#pw4 .tx.u{fill:var(--use);font-weight:600}
+#pw4 .tx.w{fill:var(--waste);font-weight:600}
+#pw4 .tx.mono{font-family:"IBM Plex Mono",ui-monospace,monospace}
+#pw4 .f-use{fill:var(--use)}
+#pw4 .f-pale{fill:var(--use-s);stroke:var(--line)}
+#pw4 .f-cold{fill:var(--panel2);stroke:var(--line)}
+#pw4 .f-empty{fill:var(--bg);stroke:var(--line)}
+#pw4 .f-waste{fill:var(--waste)}
+#pw4 .f-wastes{fill:var(--waste-s);stroke:var(--waste)}
+#pw4 .s-ink{stroke:var(--ink);stroke-width:1.5}
+#pw4 .s-use{stroke:var(--use);stroke-width:2}
+#pw4 .s-waste{stroke:var(--waste);stroke-width:2}
+#pw4 .dash{stroke-dasharray:4 3}
+#pw4 .poi{counter-reset:poi;list-style:none;padding:0;margin:14px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:10px 18px}
+#pw4 .poi li{counter-increment:poi;border-top:2px solid var(--use);padding-top:6px;font-size:15px}
+#pw4 .poi li::before{content:counter(poi);font:600 13px "IBM Plex Mono",monospace;color:var(--use);margin-right:6px}
+#pw4 .bytes{display:grid;grid-template-columns:3.2em repeat(32,minmax(0,1fr));gap:1px;margin:8px 0;font-size:11px;color:var(--mute);align-items:center}
+#pw4 .bytes i{display:block;height:18px;background:var(--bg);border:1px solid var(--line)}
+#pw4 .bytes i.id{background:var(--use);border-color:var(--use)}
+#pw4 .bytes i.da{background:var(--use-s)}
+#pw4 .bytes i.pd{background:var(--hatch)}
+#pw4 .bytes i.st{box-shadow:inset 3px 0 0 var(--ink)}
+#pw4 .bytes i.x{outline:2px solid var(--waste);outline-offset:-2px}
+#pw4 input[type=range]{width:min(100%,280px);padding:0;accent-color:var(--use)}
+#pw4 .chart{display:block;width:100%;height:auto;max-width:640px;touch-action:pan-y}
+#pw4 .grid line{stroke:var(--line)}
+#pw4 .ln-p{stroke:var(--use);stroke-width:2;fill:none}
+#pw4 .ln-n{stroke:var(--warn);stroke-width:2;fill:none}
+#pw4 .dt-p{fill:var(--use);stroke:var(--bg);stroke-width:1.5}
+#pw4 .dt-n{fill:var(--warn);stroke:var(--bg);stroke-width:1.5}
+#pw4 .cur{stroke:var(--ink);stroke-width:1;stroke-dasharray:3 3}
+#pw4 .sets{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:2px;margin:8px 0}
+#pw4 .sets i{display:block;height:16px;border-radius:2px;background:var(--panel2);border:1px solid var(--line)}
+#pw4 .sets i.m{background:var(--use);border-color:var(--use)}
+#pw4 .sets i.v{background:var(--warn);border-color:var(--warn)}
+#pw4 .sets i.o{background:var(--mute);border-color:var(--mute)}
+#pw4 .sets i.hit{outline:2px solid var(--ink);outline-offset:1px}
+#pw4 .sets i.miss{outline:2px solid var(--waste);outline-offset:1px}
+#pw4 .readout{font:14px/1.5 "IBM Plex Mono",ui-monospace,monospace;min-height:3em}
+#pw4 .kpi{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14px;color:var(--mute)}
+#pw4 .kpi b{color:var(--ink);font:600 18px "IBM Plex Mono",monospace;display:block}
+</style>
+<section class="band ch" id="pw4"><div class="wrap">
+<span class="tag">PW4 · Lecture 7 (caches) · Lecture 5 (SDRAM bursts)</span>
+<h2>PW4 · Caches from the programmer's side: layout, loop order, devices</h2>
+<p class="lead">In PW4 you don't change the cache. You change what the program asks it for. Each task moves the bytes the hot loop actually reads closer together (struct layout, field order, element size, loop order), and the last task shows the opposite case: a device that must <i>not</i> go through a write-back cache.</p>
+
+<ol class="poi">
+<li><b>Struct layout</b>: alignment, padding, <code>__packed</code> and the code it costs (Q1–3, Q6).</li>
+<li><b>Reading a miss sweep</b>: get the line size from the steps of Fig. 2.2b (Q4–5).</li>
+<li><b>Field order</b> for pointer chasing: hot fields in one line (Task 1, Q7–8).</li>
+<li><b>Element size</b> for a linear scan: fewer bytes per useful id (Task 2, Q9–10).</li>
+<li><b>Loop order</b>: row-major C and the conflict misses of a column walk (Task 3, Q11–13).</li>
+<li><b>Caches vs I/O</b>: a cacheable device address with write-back (Task 4, Q14–15).</li>
+</ol>
+<p class="small">The D$ in Task 4 is set up as 4 KB, 4-way, LRU, write-back (PW4 p.8). PW4 §2.1 gives a 32 B line (Q5, below), so 4096 / (32 · 4) = <b>32 sets</b>: offset = 5 bits, index = 5 bits, tag = 22 bits (L7 p.14–16). The miss counts quoted here are the ones from your report as recorded in ch. 7. The handout itself only gives the starting values 42 / 16 / 65 893 (PW4 p.4).</p>
+
+<h3>1 · Struct layout and <code>__packed</code> (PW4 §2.1)</h3>
+<div class="two">
+<div>
+<p><code>item_t = { uint32_t id; char data[DATALEN]; }</code> (PW4 p.3). The or1300 is a 32-bit machine with 4-byte alignment. The compiler keeps <code>id</code> first (C never reorders fields), puts <code>data</code> right after it at offset 4, then adds <b>trailing padding</b> so that <code>sizeof</code> is a multiple of 4. That way <code>items[1].id</code> is aligned too. So unpacked, <code>sizeof = 4·⌈(4+DATALEN)/4⌉</code>: 8, 8, 8, 8 for DATALEN = 1…4.</p>
+<p><code>__packed</code> = <code>__attribute__((packed))</code> (PW4 p.3). It sets the struct's alignment to 1 and removes all padding: <code>sizeof = 4 + DATALEN</code> = 5, 6, 7, 8. In the array, element 1 then starts at byte 5, 6, 7 or 8, so its <code>id</code> is <b>misaligned</b> for DATALEN = 1, 2, 3.</p>
+<p><b>Code cost (Q6).</b> A word load <code>l.lwz</code> must be 4-byte aligned. For a packed struct the compiler can't assume that, so it reads <code>id</code> byte by byte (<code>l.lbz</code> ×4 plus shifts and ORs). The address <code>i·sizeof</code> is also no longer a power of two times <code>i</code>, so it needs adds and shifts instead of one shift. Result: bigger, slower code, but fewer bytes and so fewer cache lines. (Mechanism: general knowledge, consistent with the summary's account of your report. Check it in the <code>datapoint_*.s</code> files.)</p>
+</div>
+<div class="panel">
+<b>Layout of the array, byte by byte</b>
+<div class="row"><label for="pw4-dl">DATALEN</label><input type="range" id="pw4-dl" min="1" max="32" value="3"><b id="pw4-dlv" class="mono">3</b>
+<button class="btn" id="pw4-pk" aria-pressed="false">__packed: off</button></div>
+<div id="pw4-bytes" class="bytes" aria-live="polite"></div>
+<div class="legend"><span><i class="sw-u"></i>id (read by items_find)</span><span><i class="sw-p"></i>data</span><span><i class="sw-h"></i>padding</span><span><i style="box-shadow:inset 3px 0 0 var(--ink)"></i>element start</span><span><i style="outline:2px solid var(--waste);outline-offset:-2px"></i>id straddles a line</span></div>
+<p id="pw4-lay" class="small"></p>
+</div>
+</div>
+<div class="trap"><b>Padding is per element, at the end</b>For <code>{uint32_t id; char d[3];}</code> the single padding byte comes <i>after</i> <code>d</code> (offset 7), not between fields. It is there so the <b>next</b> array element's <code>id</code> is aligned. A field placed before a 4-byte member would get padding in front of that member instead.</div>
+
+<h3>2 · Reading the miss sweep: the line size from the steps (Q4–5)</h3>
+<div class="two">
+<div>
+<p><code>items_find</code> scans all 256 items and reads only <code>id</code> (PW4 p.3, Fig. 2.2b: PARAM_COUNT = 256). Each id lives somewhere in the array, so the misses ≈ the number of <b>distinct cache lines that hold an id</b>. The other <code>data</code> bytes in those lines come along for free.</p>
+<p><b>Line size from the unpacked curve.</b> <code>sizeof</code> jumps by 4 B every 4 DATALEN steps. Each jump adds 256 · 4 B = 1 KB to the array, and the misses jump by 32. So L = 1024 B / 32 = <b>32 B</b>. A second check: the curve goes flat at 256 misses once <code>sizeof ≥ 32</code> (DATALEN ≥ 28). From then on every id sits in its own line, so a bigger item can't cost more.</p>
+<p class="mono small">misses ≈ min(256, 256 · sizeof / L) + a few others</p>
+<p><b>Q4, the effect of <code>__packed</code>.</b> It gives fewer misses while it shrinks <code>sizeof</code> (DATALEN not a multiple of 4, and items smaller than a line). It changes nothing when there was no padding. It gives <b>more</b> misses for DATALEN = 29–31: a 33–35 B packed item lets some ids straddle a line boundary, and one id then costs two lines (up to 280 vs 256).</p>
+</div>
+<div class="panel">
+<b>Misses of items_find vs DATALEN</b> <span class="small">(model: lines holding an id, 32 B lines, array line-aligned)</span>
+<div class="legend"><span><i style="background:var(--use);border-color:var(--use)"></i>packed</span><span><i style="background:var(--warn);border-color:var(--warn)"></i>not packed</span></div>
+<svg id="pw4-sweep" class="chart" viewBox="0 0 440 250" role="img" aria-label="Model of data cache misses versus DATALEN for packed and unpacked item_t, 256 items, 32-byte lines. Unpacked rises in steps of 32 misses every 4 bytes and is flat at 256 from DATALEN 28. Packed rises by 8 per byte, peaks at 280 for DATALEN 31, and drops to 256 at 32."></svg>
+<p id="pw4-sw" class="readout small" aria-live="polite"></p>
+<p class="small">Hover or drag over the chart, or use the slider above. The model leaves out the few misses outside the scan, so the handout's measured Fig. 2.2b sits a few misses higher. It has the same steps, plateau and packed peak at 31 (PW4 p.3).</p>
+</div>
+</div>
+<div class="one"><b>Spatial locality is about useful bytes per line</b>A scan costs (bytes the loop strides over) / (line size) misses. Any padding or unused field inside that stride is loaded for nothing. Making the stride smaller, or making every loaded byte useful, is the whole game in PW4 Tasks 1–3.</div>
+
+<h3>3 · Task 1: field order for a linked list (Q7–8)</h3>
+<div class="two">
+<div>
+<p><code>node_count</code> follows <code>next</code> and prints <code>id</code>: those are the only fields it reads (PW4 p.5). <code>sizeof(node_t)</code> = 4 + 52 + 4 + 4 = <b>64 B</b> = exactly 2 lines, and the program prints <code>id</code> at 0x000 and <code>next</code> at 0x038 (PW4 p.4). So every hop touches <b>both</b> lines of its node. The nodes are visited in a scrambled order (#0 → #11 → #6 …), so a line is never reused by the next hop. That gives no spatial locality between nodes, and each node costs 2 compulsory misses.</p>
+<p><b>Fix (Q8).</b> You may not remove fields or touch the functions. So reorder the struct: <code>id, next, prev</code> first, <code>data[52]</code> last. The hot fields now share one line: <b>1 miss per hop</b>. Your measurement: <b>42 → 27</b>, i.e. 15 saved ≈ one line for each of the 16 nodes. The remaining ~11 misses come from other code (printf, stack) (inferred).</p>
+<pre><code>struct node_t {        /* hot fields first */
+    unsigned id;       /* 0x00 */
+    node_t  *next;     /* 0x04 */
+    node_t  *prev;     /* 0x08 */
+    char data[NODE_DATALEN]; /* 0x0C, cold */
+};</code></pre>
+</div>
+<figure>
+<svg viewBox="0 0 430 164" role="img" aria-label="node_t is 64 bytes, two 32-byte cache lines. Given order: id at offset 0 and next at offset 0x38 fall in different lines. Reordered: id and next both in the first line."><text x="136" y="12" class="tx m" text-anchor="middle">line A (32 B)</text><text x="328" y="12" class="tx m" text-anchor="middle">line B (32 B)</text><text x="0" y="39" class="tx b" text-anchor="start">given</text><rect x="40" y="22" width="24" height="26" class="f-use"><title>id: offset 0x000, 4 B (read by node_count)</title></rect><rect x="64" y="22" width="312" height="26" class="f-cold"><title>data[52]: offset 0x004, 52 B</title></rect><text x="148" y="39" class="tx" text-anchor="middle">data[52]</text><rect x="376" y="22" width="24" height="26" class="f-use"><title>next: offset 0x038, 4 B (read by node_count)</title></rect><rect x="400" y="22" width="24" height="26" class="f-cold"><title>prev: offset 0x03c, 4 B</title></rect><text x="40" y="78" class="tx m" text-anchor="start">id in line A, next in line B: 2 misses per hop</text><text x="0" y="119" class="tx b" text-anchor="start">fixed</text><rect x="40" y="102" width="24" height="26" class="f-use"><title>id: offset 0x000, 4 B (read by node_count)</title></rect><rect x="64" y="102" width="24" height="26" class="f-use"><title>next: offset 0x004, 4 B (read by node_count)</title></rect><rect x="88" y="102" width="24" height="26" class="f-cold"><title>prev: offset 0x008, 4 B</title></rect><rect x="112" y="102" width="312" height="26" class="f-cold"><title>data[52]: offset 0x00c, 52 B</title></rect><text x="268" y="119" class="tx" text-anchor="middle">data[52]</text><text x="40" y="158" class="tx m" text-anchor="start">id and next share line A: 1 miss per hop</text><line x1="232" x2="232" y1="16" y2="128" class="s-ink dash"/><text x="52" y="60" class="tx s" text-anchor="middle">id</text><text x="388" y="60" class="tx s" text-anchor="middle">next</text><text x="52" y="140" class="tx s" text-anchor="middle">id</text><text x="76" y="140" class="tx s" text-anchor="middle">next</text></svg>
+<figcaption>One node_t = two 32 B lines. Blue = fields node_count reads. Reordering moves <code>next</code> into the same line as <code>id</code>. Assumes nodes start on a line boundary (64 B nodes in an aligned array); if not, a node spans three lines and the fix helps less.</figcaption>
+</figure>
+</div>
+<div class="trap"><b>The hint says "unlikely to be adjacent"</b>For a pointer chase, making the nodes smaller doesn't help by itself, because neighbours in memory aren't visited next. What helps is fewer lines <i>per node</i>. Task 2 is the opposite case: there the neighbours <i>are</i> the next accesses (PW4 p.5 vs p.6 hints).</div>
+
+<h3>4 · Task 2: shrink the element of a linear scan (Q9–10)</h3>
+<div class="two">
+<div>
+<p><code>items_find</code> walks <code>items[i].id</code> with a stride of <code>sizeof(item_t)</code> = 4 + 32 = <b>36 B</b>, more than a line (PW4 p.6). Every id therefore lands in a new line, and the other 32 B of each loaded line are data that the search never reads. The output finds item 15, so 16 ids are read: <b>16 lines, 16 misses</b>, exactly the measured 16 (PW4 p.4).</p>
+<p><b>Fix (Q10).</b> You may only change <code>item_init</code> and the struct, as long as the id ↔ data link stays. So move the cold data out of the scanned array. The item becomes <code>{ id; char *data; }</code> = <b>8 B</b>, 4 ids per line, and <code>item_init</code> copies the data into a separate buffer and stores the pointer. 16 ids = 128 B = 4 lines, plus 1 line when the found item's data is printed: <b>16 → 5</b>, your measurement.</p>
+<pre><code>struct item_t { unsigned id; char *data; };   /* 8 B */
+static char pool[MAX_ITEMS][ITEM_DATALEN];     /* cold, elsewhere */
+static unsigned used;                          /* sketch, not the PW code */
+void item_init(item_t *item, uint32_t id, const char *data) {
+    item->id   = id;
+    item->data = pool[used++];
+    if (data) memcpy(item->data, data, ITEM_DATALEN);
+    else      memset(item->data, 0, ITEM_DATALEN);
+}</code></pre>
+</div>
+<figure>
+<svg viewBox="0 0 430 128" role="img" aria-label="The same 128 bytes, four 32-byte cache lines. With 36-byte items only about one id per line; with 8-byte items (id plus pointer) four ids per line."><text x="14" y="12" class="tx b" text-anchor="start">36 B items (given)</text><rect x="14" y="22" width="192" height="18" class="f-empty"></rect><rect x="14" y="44" width="192" height="18" class="f-empty"></rect><rect x="14" y="66" width="192" height="18" class="f-empty"></rect><rect x="14" y="88" width="192" height="18" class="f-empty"></rect><rect x="14.5" y="22" width="23" height="18" class="f-use"><title>item[0].id</title></rect><rect x="38.5" y="22" width="167" height="18" class="f-pale"><title>item[0].data (not read by items_find)</title></rect><rect x="14.5" y="44" width="23" height="18" class="f-pale"><title>item[0].data (not read by items_find)</title></rect><rect x="38.5" y="44" width="23" height="18" class="f-use"><title>item[1].id</title></rect><rect x="62.5" y="44" width="143" height="18" class="f-pale"><title>item[1].data (not read by items_find)</title></rect><rect x="14.5" y="66" width="47" height="18" class="f-pale"><title>item[1].data (not read by items_find)</title></rect><rect x="62.5" y="66" width="23" height="18" class="f-use"><title>item[2].id</title></rect><rect x="86.5" y="66" width="119" height="18" class="f-pale"><title>item[2].data (not read by items_find)</title></rect><rect x="14.5" y="88" width="71" height="18" class="f-pale"><title>item[2].data (not read by items_find)</title></rect><rect x="86.5" y="88" width="23" height="18" class="f-use"><title>item[3].id</title></rect><rect x="110.5" y="88" width="95" height="18" class="f-pale"><title>item[3].data (not read by items_find)</title></rect><text x="10" y="35" class="tx s m" text-anchor="end">0</text><text x="10" y="57" class="tx s m" text-anchor="end">1</text><text x="10" y="79" class="tx s m" text-anchor="end">2</text><text x="10" y="101" class="tx s m" text-anchor="end">3</text><text x="14" y="122" class="tx m" text-anchor="start">1 id per 32 B line</text><text x="232" y="12" class="tx b" text-anchor="start">8 B items (id + pointer)</text><rect x="232" y="22" width="192" height="18" class="f-empty"></rect><rect x="232" y="44" width="192" height="18" class="f-empty"></rect><rect x="232" y="66" width="192" height="18" class="f-empty"></rect><rect x="232" y="88" width="192" height="18" class="f-empty"></rect><rect x="232.5" y="22" width="23" height="18" class="f-use"><title>item[0].id</title></rect><rect x="256.5" y="22" width="23" height="18" class="f-cold"><title>item[0].data pointer (not read by items_find)</title></rect><rect x="280.5" y="22" width="23" height="18" class="f-use"><title>item[1].id</title></rect><rect x="304.5" y="22" width="23" height="18" class="f-cold"><title>item[1].data pointer (not read by items_find)</title></rect><rect x="328.5" y="22" width="23" height="18" class="f-use"><title>item[2].id</title></rect><rect x="352.5" y="22" width="23" height="18" class="f-cold"><title>item[2].data pointer (not read by items_find)</title></rect><rect x="376.5" y="22" width="23" height="18" class="f-use"><title>item[3].id</title></rect><rect x="400.5" y="22" width="23" height="18" class="f-cold"><title>item[3].data pointer (not read by items_find)</title></rect><rect x="232.5" y="44" width="23" height="18" class="f-use"><title>item[4].id</title></rect><rect x="256.5" y="44" width="23" height="18" class="f-cold"><title>item[4].data pointer (not read by items_find)</title></rect><rect x="280.5" y="44" width="23" height="18" class="f-use"><title>item[5].id</title></rect><rect x="304.5" y="44" width="23" height="18" class="f-cold"><title>item[5].data pointer (not read by items_find)</title></rect><rect x="328.5" y="44" width="23" height="18" class="f-use"><title>item[6].id</title></rect><rect x="352.5" y="44" width="23" height="18" class="f-cold"><title>item[6].data pointer (not read by items_find)</title></rect><rect x="376.5" y="44" width="23" height="18" class="f-use"><title>item[7].id</title></rect><rect x="400.5" y="44" width="23" height="18" class="f-cold"><title>item[7].data pointer (not read by items_find)</title></rect><rect x="232.5" y="66" width="23" height="18" class="f-use"><title>item[8].id</title></rect><rect x="256.5" y="66" width="23" height="18" class="f-cold"><title>item[8].data pointer (not read by items_find)</title></rect><rect x="280.5" y="66" width="23" height="18" class="f-use"><title>item[9].id</title></rect><rect x="304.5" y="66" width="23" height="18" class="f-cold"><title>item[9].data pointer (not read by items_find)</title></rect><rect x="328.5" y="66" width="23" height="18" class="f-use"><title>item[10].id</title></rect><rect x="352.5" y="66" width="23" height="18" class="f-cold"><title>item[10].data pointer (not read by items_find)</title></rect><rect x="376.5" y="66" width="23" height="18" class="f-use"><title>item[11].id</title></rect><rect x="400.5" y="66" width="23" height="18" class="f-cold"><title>item[11].data pointer (not read by items_find)</title></rect><rect x="232.5" y="88" width="23" height="18" class="f-use"><title>item[12].id</title></rect><rect x="256.5" y="88" width="23" height="18" class="f-cold"><title>item[12].data pointer (not read by items_find)</title></rect><rect x="280.5" y="88" width="23" height="18" class="f-use"><title>item[13].id</title></rect><rect x="304.5" y="88" width="23" height="18" class="f-cold"><title>item[13].data pointer (not read by items_find)</title></rect><rect x="328.5" y="88" width="23" height="18" class="f-use"><title>item[14].id</title></rect><rect x="352.5" y="88" width="23" height="18" class="f-cold"><title>item[14].data pointer (not read by items_find)</title></rect><rect x="376.5" y="88" width="23" height="18" class="f-use"><title>item[15].id</title></rect><rect x="400.5" y="88" width="23" height="18" class="f-cold"><title>item[15].data pointer (not read by items_find)</title></rect><text x="228" y="35" class="tx s m" text-anchor="end">0</text><text x="228" y="57" class="tx s m" text-anchor="end">1</text><text x="228" y="79" class="tx s m" text-anchor="end">2</text><text x="228" y="101" class="tx s m" text-anchor="end">3</text><text x="232" y="122" class="tx m" text-anchor="start">4 ids per 32 B line</text></svg>
+<figcaption>The same 128 B (4 lines of 32 B). Blue = the 4 B the search reads. 36 B items: a new line for every id. 8 B items: 4 ids per line, so 16 ids fit in 4 lines.</figcaption>
+</figure>
+</div>
+<div class="trap"><b>Hot/cold splitting is not <code>__packed</code></b>Packing 36 B items saves nothing here, because there is no padding to remove. The win comes from taking the cold <code>data</code> out of the stride ("cache-conscious structure splitting", the reading suggested on PW4 p.4).</div>
+
+<h3>5 · Task 3: loop order, row-major, and conflict misses (Q11–13)</h3>
+<div class="two">
+<div>
+<p><b>Row-major (C)</b>: the rows are stored one after the other, <code>&amp;m[i][j] = base + (i·N + j)·4</code>. <b>Column-major</b> (Fortran, MATLAB): the columns are. In C, the <b>last</b> index must vary in the inner loop to walk memory sequentially.</p>
+<p>The given <code>multiply</code> has <code>j</code> outside and <code>i</code> inside (PW4 p.7). So it walks a <b>column</b> of <code>matrix</code>: a stride of one row. With N = 256 ints (from your report) that is 1024 B = 2<sup>10</sup>. Offset + index cover only address bits 0–9, so every <code>matrix[i][j]</code> of one column has the <b>same set index</b>. 256 lines fight over the 4 ways of one set, and LRU evicts each line long before its next word (j+1) is needed. Every matrix access misses: 65 536. Add the vector lines that get kicked out of that set and you have <b>65 893</b>. This is a <b>conflict</b> miss: 31 of 32 sets sit idle.</p>
+<p><b>Fix (Q13): loop interchange</b>, <code>i</code> outside and <code>j</code> inside, with the same body. The matrix is now read sequentially: 1 miss per 8 ints = 8 192, plus 32 + 32 vector lines, + 1 ≈ <b>8 257</b>, your measurement. Blocking (tiling) is the general version when no single order is good for all arrays (general knowledge).</p>
+<pre><code>for (int i = 0; i &lt; MATRIX_N; ++i)        /* row by row */
+    for (int j = 0; j &lt; MATRIX_N; ++j)
+        out_vector[i] += matrix[i][j] * in_vector[j];</code></pre>
+</div>
+<div class="panel">
+<b>Run it: the 32 sets × 4 ways of the D$ during multiply</b>
+<div class="row" role="group" aria-label="Loop order"><button class="btn on" id="pw4-oj" aria-pressed="true">j outer (given)</button><button class="btn" id="pw4-oi" aria-pressed="false">i outer (fixed)</button></div>
+<div class="row"><button class="btn" id="pw4-s1">+1 access</button><button class="btn" id="pw4-s16">+16 iterations</button><button class="btn" id="pw4-all">Run to end</button><button class="btn" id="pw4-rs">Reset</button></div>
+<div id="pw4-sets" class="sets" aria-hidden="true"></div>
+<div class="legend"><span><i style="background:var(--use);border-color:var(--use)"></i>matrix line</span><span><i style="background:var(--warn);border-color:var(--warn)"></i>in_vector</span><span><i style="background:var(--mute);border-color:var(--mute)"></i>out_vector</span><span><i style="outline:2px solid var(--waste);outline-offset:-2px"></i>miss</span><span><i style="outline:2px solid var(--ink);outline-offset:-2px"></i>hit</span></div>
+<p class="small">Columns = sets 0–31, rows = ways 0–3.</p>
+<div id="pw4-mx" class="readout" aria-live="polite"></div>
+<div class="kpi"><span><b id="pw4-na">0</b>accesses</span><span><b id="pw4-nm">0</b>misses</span><span><b id="pw4-nr">–</b>miss rate</span></div>
+<p class="small">Simulated: 4 KB, 4-way, 32 B lines, LRU; per iteration it reads out[i], matrix[i][j], in[j] and writes out[i]. Assumed: N = 256 ints, matrix at 0x10000 with the vectors right after it. The full run gives 65 886 vs 8 256 misses, against the measured 65 893 and 8 257 (the difference is the code around the loop).</p>
+</div>
+</div>
+
+<h3>6 · Task 4: the bouncing ball that doesn't bounce (Q14–15)</h3>
+<div class="two">
+<div>
+<figure>
+<svg viewBox="0 0 430 212" role="img" aria-label="Memory map from lecture 7: the new LED base 0x08000800 lies in a cacheable region, so stores stay in the write-back data cache; the old base 0x50000800 lies in an uncacheable region, so stores reach the LED controller."><rect x="10" y="10" width="170" height="42" class="f-pale"></rect><text x="18" y="27" class="tx s mono" text-anchor="start">0x0000_0000</text><text x="18" y="43" class="tx s" text-anchor="start">cacheable (coherent)</text><rect x="10" y="56" width="170" height="42" class="f-empty"></rect><text x="18" y="73" class="tx s mono" text-anchor="start">0x4000_0000</text><text x="18" y="89" class="tx s" text-anchor="start">uncacheable</text><rect x="10" y="102" width="170" height="42" class="f-pale"></rect><text x="18" y="119" class="tx s mono" text-anchor="start">0x8000_0000</text><text x="18" y="135" class="tx s" text-anchor="start">cacheable (non-coherent)</text><rect x="10" y="148" width="170" height="42" class="f-empty"></rect><text x="18" y="165" class="tx s mono" text-anchor="start">0xC000_0000</text><text x="18" y="181" class="tx s" text-anchor="start">uncacheable</text><text x="95" y="205" class="tx s m" text-anchor="middle">L7 p.9 memory map</text><circle cx="180" cy="38" r="5" class="f-waste"/><circle cx="180" cy="84" r="5" class="f-use"/><line x1="186" y1="38" x2="214" y2="38" class="s-waste" marker-end="url(#pw4-arw)"/><line x1="186" y1="84" x2="214" y2="84" class="s-use" marker-end="url(#pw4-arw2)"/><text x="220" y="26" class="tx b mono s" text-anchor="start">new base 0x0800_0800</text><text x="220" y="42" class="tx s" text-anchor="start">store hits the write-back D$,</text><text x="220" y="57" class="tx s" text-anchor="start">line is only marked dirty:</text><text x="220" y="72" class="tx s w" text-anchor="start">LED controller never sees it</text><text x="220" y="96" class="tx b mono s" text-anchor="start">old base 0x5000_0800</text><text x="220" y="112" class="tx s" text-anchor="start">bit 30 set: uncacheable,</text><text x="220" y="127" class="tx s u" text-anchor="start">store goes straight to the bus</text><defs><marker id="pw4-arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" class="f-waste"/></marker><marker id="pw4-arw2" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto"><path d="M0,0L10,5L0,10z" class="f-use"/></marker></defs></svg>
+<figcaption>The LED controller's base address is a register (offset 0x7FC) and the task moves it from 0x5000_0800 to 0x0800_0800 (PW4 p.4, p.8). Same <code>volatile</code> code, different region.</figcaption>
+</figure>
+</div>
+<div>
+<p><b>Why it freezes (Q14).</b> <code>init_dcache</code> turns the D$ on as <b>write-back</b> (PW4 p.8). The new LED base 0x0800_0800 is in 0x0000_0000–0x3FFF_FFFF, a <b>cacheable</b> region (L7 p.9). A store to <code>leds[index]</code> is a cacheable write. On a miss the line is loaded and then updated in the data memory, with only the dirty bit set (L7 p.18–19). The loop touches very few lines, so they are never evicted and nothing ever reaches the LED controller: the memory-coherence problem of write-back, with a <b>device</b> as the "other reader".</p>
+<p><b>Two fixes (Q15)</b>, any two will do:</p>
+<ol>
+<li><b>Uncacheable address</b>: keep (or put back) the LED base in an uncacheable region, e.g. 0x5000_0800. That's the clean fix for I/O (L7 p.8: uncacheable access "is often used for I/O").</li>
+<li><b>Write-through</b> D$ in <code>init_dcache</code>: every store also goes to memory (L7 p.18). It costs every store of the program bus traffic.</li>
+<li><b>Flush</b> the D$ after the store (<code>dcache_flush()</code>, as in your report per ch. 7) so the dirty line is written back.</li>
+<li><b>Disable</b> the D$ (<code>dcache_enable(0)</code>): it works, but everything gets slow.</li>
+</ol>
+</div>
+</div>
+<div class="trap"><b><code>volatile</code> does not bypass the cache</b><code>leds</code> is already <code>volatile</code> (PW4 p.8), so the compiler does emit every store. The <b>hardware</b> cache still absorbs it. <code>volatile</code> is about the compiler, and cacheability is about the address region and the cache policy.</div>
+
+<h3>Your PW4 results in one picture</h3>
+<figure>
+<svg viewBox="0 0 428 160" role="img" aria-label="Data-cache misses after the fix as a share of the original: Task 1 64 percent (42 to 27), Task 2 31 percent (16 to 5), Task 3 13 percent (65 893 to 8 257)."><text x="4" y="18" class="tx s b" text-anchor="start">Task 1 · node_t, reorder fields</text><text x="424" y="18" class="tx s mono" text-anchor="end">42 → 27</text><rect x="4" y="26" width="420" height="16" class="f-wastes"><title>before: 42 misses = 100 %</title></rect><rect x="4" y="26" width="270" height="16" class="f-use"><title>after: 27 misses = 64.3 % of before</title></rect><text x="280" y="38" class="tx s b" text-anchor="start">64 %</text><text x="4" y="70" class="tx s b" text-anchor="start">Task 2 · item_t, 8 B items</text><text x="424" y="70" class="tx s mono" text-anchor="end">16 → 5</text><rect x="4" y="78" width="420" height="16" class="f-wastes"><title>before: 16 misses = 100 %</title></rect><rect x="4" y="78" width="131.25" height="16" class="f-use"><title>after: 5 misses = 31.3 % of before</title></rect><text x="141.25" y="90" class="tx s b" text-anchor="start">31 %</text><text x="4" y="122" class="tx s b" text-anchor="start">Task 3 · multiply, loop interchange</text><text x="424" y="122" class="tx s mono" text-anchor="end">65 893 → 8 257</text><rect x="4" y="130" width="420" height="16" class="f-wastes"><title>before: 65893 misses = 100 %</title></rect><rect x="4" y="130" width="52.629869637138995" height="16" class="f-use"><title>after: 8257 misses = 12.5 % of before</title></rect><text x="62.629869637138995" y="142" class="tx s b" text-anchor="start">13 %</text></svg>
+<figcaption>D$ misses after the fix, as a share of before (each row on its own scale, because the counts differ by 1 000×). Numbers from your report as recorded in ch. 7 (Task 1 and 2 starting values also on PW4 p.4). The bigger the share of useless bytes in each loaded line, the bigger the win: Task 3 used 1 word out of 8 per line, so the fix gives about 8×.</figcaption>
+</figure>
+
+<h3>Check yourself</h3>
+<details class="q"><summary>Unpacked item_t with DATALEN = 5: sizeof, and where does item[1].id start?</summary>4 + 5 = 9, rounded up to a multiple of 4 = <b>12 B</b> (3 padding bytes at offsets 9–11). item[1].id is at byte 12, aligned. Packed: sizeof 9 and item[1].id at byte 9, misaligned, so it is read with byte loads.</details>
+<details class="q"><summary>If the D$ had 64 B lines, what would Fig. 2.2b look like (unpacked)?</summary>misses ≈ 256 · sizeof / 64: steps of <b>16</b> misses per 4 B, and the curve would only go flat at sizeof ≥ 64 (never, within DATALEN ≤ 32). It would max out at 256 · 36 / 64 = 144. So the step height and the plateau point each give L.</details>
+<details class="q"><summary>Task 1: why doesn't sorting nodes by id in memory help node_count the way it helps items_find?</summary>It would, if you could reorder the list allocation. But Q8 forbids changing the functions, and the visit order is scrambled (#0 → #11 → #6 …), so neighbouring nodes in memory aren't visited one after the other. With 64 B nodes no two nodes share a line anyway. What helps is fewer lines touched <i>per node</i>, i.e. the field order.</details>
+<details class="q"><summary>Task 3: the column walk would hit if the cache had how many ways?</summary>All 256 rows of one column map to the same set. To keep them until column j+1 (which reuses the same lines: m[i][j+1] is in the same 32 B line as m[i][j] for 7 of 8 columns), the set needs ≥ 256 ways (+ room for the vectors). That is 256 × 32 B = 8 KB in a single set, more than the 4 KB cache. Interchange the loops instead.</details>
+<details class="q"><summary>Task 4: would write-through alone always be enough for a device register you also <i>read</i>?</summary>No. Write-through keeps memory up to date for <b>writes</b>, but reads still hit a cached copy. A status register that the device changes would read stale. For device registers, use an uncacheable region (L7 p.8–9).</details>
+<details class="q"><summary>Which kind of miss is each PW4 task about?</summary>§2.1 and Tasks 1–2: compulsory misses, made fewer by putting fewer useless bytes in each line (spatial locality). Task 3: <b>conflict</b> misses (one set out of 32 overloaded). Task 4 isn't about misses at all: it's coherence between the cache and a device.</details>
+</div></section>
+
+<script>
+(() => { try {
+const el = id => document.getElementById(id);
+const root = el('pw4');
+if (!root) return;
+const NS = 'http://www.w3.org/2000/svg';
+const L = 32, N = 256;
+const sizeOf = (dl, pk) => pk ? 4 + dl : 4 * Math.ceil((4 + dl) / 4);
+function sweep(dl, pk) {
+  const s = sizeOf(dl, pk), lines = new Set();
+  for (let i = 0; i < N; i++) { lines.add(Math.floor(s * i / L)); lines.add(Math.floor((s * i + 3) / L)); }
+  return lines.size;
+}
+const data = { p: [], n: [] };
+for (let d = 1; d <= 32; d++) { data.p.push(sweep(d, true)); data.n.push(sweep(d, false)); }
+
+let DL = 3, PK = false;
+const slider = el('pw4-dl'), pkBtn = el('pw4-pk');
+
+/* ---- byte layout ---- */
+function drawBytes() {
+  const s = sizeOf(DL, PK), box = el('pw4-bytes');
+  let h = '';
+  const nLines = 3;
+  for (let ln = 0; ln < nLines; ln++) {
+    h += '<span>line ' + ln + '</span>';
+    for (let b = ln * L; b < (ln + 1) * L; b++) {
+      const e = Math.floor(b / s), off = b - e * s;
+      let c = off < 4 ? 'id' : off < 4 + DL ? 'da' : 'pd';
+      if (off === 0) c += ' st';
+      if (off < 4) { const st = e * s; if (Math.floor(st / L) !== Math.floor((st + 3) / L)) c += ' x'; }
+      h += '<i class="' + c + '" title="byte ' + b + ': item[' + e + '] ' + (off < 4 ? 'id' : off < 4 + DL ? 'data[' + (off - 4) + ']' : 'padding') + '"></i>';
+    }
+  }
+  box.innerHTML = h;
+  const pad = s - 4 - DL;
+  el('pw4-lay').innerHTML = 'sizeof(item_t) = <b>' + s + ' B</b>. item[0]: id 0–3, data 4–' + (3 + DL) +
+    (pad ? ', padding ' + (4 + DL) + '–' + (s - 1) : ', no padding') + '. item[1]: id ' + s + '–' + (s + 3) +
+    (s % 4 ? ' (<b class="w">misaligned</b>, byte loads)' : ' (aligned)') + '. Ids per 32 B line ≈ ' + (L / s).toFixed(2) + '.';
+}
+
+/* ---- sweep chart ---- */
+const svg = el('pw4-sweep');
+const X0 = 44, X1 = 425, Y0 = 16, Y1 = 212, YM = 300;
+const xs = d => X0 + (d - 1) / 31 * (X1 - X0);
+const ys = m => Y1 - m / YM * (Y1 - Y0);
+function mk(tag, attrs, parent) {
+  const n = document.createElementNS(NS, tag);
+  for (const k in attrs) n.setAttribute(k, attrs[k]);
+  (parent || svg).appendChild(n); return n;
+}
+function txt(x, y, s, anchor, cls) { const n = mk('text', { x, y, 'text-anchor': anchor || 'start', class: 'tx s ' + (cls || 'm') }); n.textContent = s; return n; }
+const grid = mk('g', { class: 'grid' });
+[0, 64, 128, 192, 256].forEach(m => { mk('line', { x1: X0, x2: X1, y1: ys(m), y2: ys(m) }, grid); txt(X0 - 6, ys(m) + 4, m, 'end'); });
+[1, 4, 8, 12, 16, 20, 24, 28, 32].forEach(d => txt(xs(d), Y1 + 15, d, 'middle'));
+txt((X0 + X1) / 2, Y1 + 32, 'DATALEN (bytes)', 'middle');
+txt(4, 10, 'misses', 'start');
+for (const k of ['n', 'p']) {
+  mk('polyline', { points: data[k].map((m, i) => xs(i + 1) + ',' + ys(m)).join(' '), class: 'ln-' + k });
+  data[k].forEach((m, i) => { const c = mk('circle', { cx: xs(i + 1), cy: ys(m), r: 3, class: 'dt-' + k }); const t = mk('title', {}, c); t.textContent = (k === 'p' ? 'packed' : 'not packed') + ', DATALEN ' + (i + 1) + ': ' + m + ' misses'; });
+}
+txt(xs(31), ys(data.p[30]) - 8, 'packed', 'end', 'u');
+txt(xs(20), ys(data.n[19]) - 12, 'not packed', 'end', 'b');
+const cur = mk('line', { y1: Y0, y2: Y1, class: 'cur' });
+const ring = mk('circle', { r: 5.5, fill: 'none', class: 's-ink' });
+const ring2 = mk('circle', { r: 5.5, fill: 'none', class: 's-ink' });
+function drawCursor() {
+  const x = xs(DL); cur.setAttribute('x1', x); cur.setAttribute('x2', x);
+  ring.setAttribute('cx', x); ring.setAttribute('cy', ys(data.p[DL - 1]));
+  ring2.setAttribute('cx', x); ring2.setAttribute('cy', ys(data.n[DL - 1]));
+  el('pw4-sw').innerHTML = 'DATALEN ' + DL + ' · packed: ' + sizeOf(DL, true) + ' B → <b>' + data.p[DL - 1] + '</b> misses · not packed: ' + sizeOf(DL, false) + ' B → <b>' + data.n[DL - 1] + '</b>';
+}
+function setDL(d) { DL = Math.max(1, Math.min(32, d)); slider.value = DL; el('pw4-dlv').textContent = DL; drawBytes(); drawCursor(); }
+function fromPointer(ev) {
+  const r = svg.getBoundingClientRect(); if (!r.width) return;
+  const vx = (ev.clientX - r.left) / r.width * 440;
+  setDL(Math.round((vx - X0) / (X1 - X0) * 31) + 1);
+}
+svg.addEventListener('pointermove', fromPointer);
+svg.addEventListener('pointerdown', fromPointer);
+slider.addEventListener('input', () => setDL(+slider.value));
+pkBtn.addEventListener('click', () => { PK = !PK; pkBtn.textContent = '__packed: ' + (PK ? 'on' : 'off'); pkBtn.classList.toggle('on', PK); pkBtn.setAttribute('aria-pressed', PK); drawBytes(); });
+setDL(3);
+
+/* ---- matrix-vector cache simulation ---- */
+const SETS = 32, WAYS = 4, MN = 256, MB = 0x10000, IN = MB + MN * MN * 4, OUT = IN + MN * 4;
+let order = 'j', st, clock, step, nA, nM, last;
+const setsBox = el('pw4-sets');
+const cells = [];
+for (let w = 0; w < WAYS; w++) for (let s = 0; s < SETS; s++) { const i = document.createElement('i'); setsBox.appendChild(i); cells[w * SETS + s] = i; }
+function reset() {
+  st = []; for (let s = 0; s < SETS; s++) { st.push([]); for (let w = 0; w < WAYS; w++) st[s].push({ line: -1, t: 0 }); }
+  clock = 0; step = 0; nA = 0; nM = 0; last = null; render();
+}
+function kind(line) { const a = line * L; return a >= OUT ? 'o' : a >= IN ? 'v' : 'm'; }
+function access(addr) {
+  const line = Math.floor(addr / L), s = line % SETS, set = st[s];
+  clock++; nA++;
+  let w = set.findIndex(x => x.line === line), hit = w >= 0;
+  if (!hit) { nM++; w = set.findIndex(x => x.line < 0); if (w < 0) { w = 0; for (let k = 1; k < WAYS; k++) if (set[k].t < set[w].t) w = k; } set[w].line = line; }
+  set[w].t = clock;
+  return { s, w, hit };
+}
+const TOTAL = MN * MN * 4;
+function doOne() {
+  if (step >= TOTAL) return null;
+  const it = Math.floor(step / 4), k = step % 4;
+  const outer = Math.floor(it / MN), inner = it % MN;
+  const i = order === 'j' ? inner : outer, j = order === 'j' ? outer : inner;
+  const a = [OUT + 4 * i, MB + 4 * (i * MN + j), IN + 4 * j, OUT + 4 * i][k];
+  const name = ['read out[' + i + ']', 'read matrix[' + i + '][' + j + ']', 'read in[' + j + ']', 'write out[' + i + ']'][k];
+  step++;
+  const r = access(a); r.addr = a; r.name = name; return r;
+}
+function render() {
+  for (let s = 0; s < SETS; s++) for (let w = 0; w < WAYS; w++) {
+    const c = cells[w * SETS + s], ln = st[s][w].line;
+    c.className = ln < 0 ? '' : kind(ln);
+    c.title = 'set ' + s + ', way ' + w + (ln < 0 ? ': empty' : ': line 0x' + (ln * L).toString(16));
+  }
+  if (last) cells[last.w * SETS + last.s].classList.add(last.hit ? 'hit' : 'miss');
+  el('pw4-mx').innerHTML = last ? last.name + ' @0x' + last.addr.toString(16).padStart(8, '0') + ' → set ' + last.s + ': ' + (last.hit ? '<b class="u">hit</b>' : '<b class="w">miss</b>') : (order === 'j' ? 'j outer, i inner: walks a column, stride 1024 B.' : 'i outer, j inner: walks a row, stride 4 B.') + ' Press +1 access.';
+  el('pw4-na').textContent = nA.toLocaleString('en-US');
+  el('pw4-nm').textContent = nM.toLocaleString('en-US');
+  el('pw4-nr').textContent = nA ? (100 * nM / nA).toFixed(1) + ' %' : '–';
+}
+function run(n) { let r; for (let k = 0; k < n; k++) { const x = doOne(); if (!x) break; r = x; } if (r) last = r; render(); }
+el('pw4-s1').addEventListener('click', () => run(1));
+el('pw4-s16').addEventListener('click', () => run(64));
+el('pw4-all').addEventListener('click', () => run(TOTAL));
+el('pw4-rs').addEventListener('click', reset);
+function setOrder(o) {
+  order = o;
+  el('pw4-oj').classList.toggle('on', o === 'j'); el('pw4-oj').setAttribute('aria-pressed', o === 'j');
+  el('pw4-oi').classList.toggle('on', o === 'i'); el('pw4-oi').setAttribute('aria-pressed', o === 'i');
+  reset();
+}
+el('pw4-oj').addEventListener('click', () => setOrder('j'));
+el('pw4-oi').addEventListener('click', () => setOrder('i'));
+reset();
+
+} catch (e) { console.error('pw4', e); } })();
+</script>

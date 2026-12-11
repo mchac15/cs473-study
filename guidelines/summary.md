@@ -32,6 +32,17 @@ followed by a quick-reference and a self-check quiz. Each topic section should h
 4. pitfalls (pull from `recurring-questions/pitfalls.md`);
 5. source citations (`L7 p.12`, `PW4 §3`).
 
+### PW sections
+
+Each practical has its own section (`#pw2`, `#pw3`, `#pw4`, `#pw6`, `#pw7`), placed right
+after its lecture chapter. Lecture chapters keep the lecture material and link to the PW
+section instead of repeating it. The sources of each section live in `summary/pw-sections/`:
+`pwN.html` (the fragment as merged) and `pwN.notes.md` (points of interest, sources,
+assumptions). The merged page is the source of truth after the merge. Edit it, not the
+fragment, unless you are regenerating a whole PW section. Each section's script is
+self-contained (`pwN-` ids, wrapped in try/catch), so editing one can't break another.
+Open questions about the student's own PW work are in `pw/open-questions.md`.
+
 ## When to modify (iteration rule)
 
 Update the summary in every iteration that exposes a gap. That means the student asked

@@ -1,0 +1,365 @@
+<style>
+#pw2 .pw2-poi{display:grid;grid-template-columns:repeat(auto-fit,minmax(14em,1fr));gap:10px;margin:14px 0 6px;padding:0;list-style:none;counter-reset:poi}
+#pw2 .pw2-poi li{border-top:2px solid var(--use);padding-top:6px;font-size:15px;counter-increment:poi}
+#pw2 .pw2-poi li::before{content:counter(poi) " · ";font-weight:700;color:var(--use)}
+#pw2 .pw2-poi a{color:var(--ink);font-weight:600;text-decoration:none}
+#pw2 figure{margin:12px 0 16px}
+#pw2 figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:72ch}
+#pw2 .pw2-seg{display:flex;gap:2px;font:12px/1.25 "IBM Plex Mono",monospace;margin:4px 0}
+#pw2 .pw2-seg span{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:6px 2px;border-radius:4px;min-width:0;overflow:hidden;color:var(--ink);background:var(--panel2)}
+#pw2 .pw2-seg small{font-size:11px;color:var(--mute)}
+#pw2 .pw2-seg .k{background:var(--use-s);box-shadow:inset 0 -3px var(--use)}
+#pw2 .pw2-seg .x{background:var(--waste-s)}
+#pw2 .pw2-seg .e{background:var(--warn-s)}
+#pw2 .pw2-seg .h{background:var(--hatch)}
+#pw2 .pw2-rl{font-size:13px;color:var(--mute);margin:10px 0 0}
+#pw2 .pw2-bits{display:grid;grid-template-columns:repeat(32,minmax(0,1fr));gap:1px;font:10px/1 "IBM Plex Mono",monospace;min-width:540px}
+#pw2 .pw2-bits span{text-align:center;padding:6px 0;border-radius:2px;background:var(--panel2);color:var(--ink)}
+#pw2 .pw2-bits .s{background:var(--waste-s)}
+#pw2 .pw2-bits .i{background:var(--use-s)}
+#pw2 .pw2-bits .hd{background:var(--use-s);opacity:.55}
+#pw2 .pw2-bits .m{background:var(--use-s)}
+#pw2 .pw2-bits .e{background:var(--warn-s)}
+#pw2 .pw2-bits .d{outline:2px solid var(--waste);outline-offset:-2px;font-weight:700}
+#pw2 .pw2-bits .b1{font-weight:700}
+#pw2 .pw2-bits.w span{color:var(--mute);background:none;padding:2px 0}
+#pw2 .pw2-chart{margin:8px 0 4px}
+#pw2 .pw2-row{display:grid;grid-template-columns:10.5em minmax(0,1fr) 6.2em;gap:8px;align-items:center;margin:5px 0;font-size:14.5px}
+#pw2 .pw2-row .t{position:relative;height:22px}
+#pw2 .pw2-row .t i{position:absolute;left:0;top:0;bottom:0;border-radius:0 4px 4px 0;background:var(--use)}
+#pw2 .pw2-row .t i.w{background:var(--waste)}
+#pw2 .pw2-row .t i.m{background:var(--mute)}
+#pw2 .pw2-row .v{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}
+#pw2 .pw2-row.ax{margin-top:0;font-size:12px;color:var(--mute)}
+#pw2 .pw2-row.ax .t{height:16px;border-top:1px solid var(--line)}
+#pw2 .pw2-row.ax .t b{position:absolute;top:2px;transform:translateX(-50%);font-weight:400;font-variant-numeric:tabular-nums}
+#pw2 .pw2-row.ax .t b:first-child{transform:none}
+#pw2 .pw2-row.ax .t b:last-child{transform:translateX(-100%)}
+#pw2 .pw2-row:not(.ax) .t{background:repeating-linear-gradient(90deg,var(--line) 0 1px,transparent 1px 25%)}
+@media(max-width:600px){#pw2 .pw2-row{grid-template-columns:7.6em minmax(0,1fr) 4.9em;font-size:13px;gap:6px}}
+#pw2 .pw2-ok{color:var(--use);font-weight:600}
+#pw2 .pw2-bad{color:var(--waste);font-weight:600}
+#pw2 .pw2-st{border:1px solid var(--line);border-radius:12px;background:var(--bg);overflow:hidden;margin:14px 0}
+#pw2 .pw2-st .top{padding:12px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+#pw2 .pw2-st .body{padding:12px 14px}
+#pw2 .pw2-st .ph{font-weight:600;color:var(--use)}
+#pw2 .pw2-st .ctl{display:flex;flex-wrap:wrap;gap:8px;padding:12px 14px;border-top:1px solid var(--line)}
+#pw2 .pw2-st .ops{display:grid;gap:6px;margin-top:8px}
+#pw2 .pw2-st .opl{font:13px "IBM Plex Mono",monospace;color:var(--mute);margin-top:4px}
+</style>
+<section class="band ch" id="pw2"><div class="wrap">
+<span class="tag">PW2 · Lecture 3 (measurements: Lecture 4)</span>
+<h2>PW2 · The Mandelbrot set: float, fixed point, and your own float</h2>
+<p class="lead">You got a working float Mandelbrot and rewrote it twice for a CPU with no FPU: first in a Q-format fixed point, then in a float format of your own. To answer questions on it you need to justify the format, write the arithmetic idioms, compute in the custom float, and read the run times correctly.</p>
+<ol class="pw2-poi">
+<li><a href="#pw2-q">Choosing Qm.f</a>: the range comes from the escape test, the resolution from δ and the zoom</li>
+<li><a href="#pw2-fx">Fixed-point idioms</a>: the 64-bit product, where the point goes, overflow and underflow</li>
+<li><a href="#pw2-fl">Your own float</a>: the excess-250 layout, multiply and add, its range limit</li>
+<li><a href="#pw2-meas">Reading the measurements</a>: 91 s, 61 s and 9 s, and why "10×" is not a constant</li>
+<li><a href="#pw2-port">The port itself</a>: what changes in which file, and how float sneaks back in</li>
+</ol>
+<p class="small">What the handout fixes (PW2 §1.2, §2.2, §2.3): a <code>typedef</code> per format (<code>typedef int32_t fxpt_8_24; // Q8.24</code> is the handout's own example), three files per version (<code>include/fractal_*.h</code>, <code>src/fractal_*.c</code>, <code>src/main_*.c</code>), and the requirement that your float be faster than the built-in library. Grading: fixed-point type 15 %, working fixed point 20 %, float functions 15 %, working float 20 %, code 15 %, report 15 %.</p>
+
+<!-- ============ 1 Q format ============ -->
+<h3 id="pw2-q">1 · Choosing Qm.f: the range from the escape test, the resolution from δ</h3>
+<div class="two">
+<div>
+<p>Q<i>m</i>.<i>f</i> with <i>m</i> + <i>f</i> = 32 (PW2 §1.2). In this summary's convention <i>m</i> counts the sign bit, so the range is [−2<sup>m−1</sup>, 2<sup>m−1</sup>) and the step (1 LSB) is 2<sup>−f</sup>. The two requirements pull in opposite directions (L3 p.10, p.16):</p>
+<p><b>Range (integer bits).</b> The loop only continues while x² + y² &lt; 4, so at the test |z| &lt; 2 (L3 p.5). One more step gives |z<sub>new</sub>| = |z² + c| &lt; 4 + |c|<sub>max</sub>, so the largest value the next iteration computes is</p>
+<pre><code>x² + y² = |z_new|² &lt; (4 + |c|max)²
+view −2..1 × −1.5..1.5:  |c|max = 2.5  →  &lt; 6.5² = 42.25</code></pre>
+<p>42.25 &gt; 32, so <b>m ≥ 7</b> (range ±64). Q8.24 (±128) leaves a factor ≈ 3 of headroom. |2xy| ≤ x² + y², so it is covered by the same bound.</p>
+<p><b>Resolution (fraction bits).</b> Neighbouring pixels differ by δ = view width / 512. With a 3-wide view, δ = 3/512 = 2<sup>−7.4</sup>, which is 98 304 LSB in Q8.24. Zoom by Z and δ shrinks to δ/Z. When δ/Z falls below 1 LSB, neighbouring pixels get the <b>same</b> c and the image turns into blocks. PW2 §2.2 step 1 warns that a later exercise adds zoom, so spend the spare integer bits on f.</p>
+<p class="small">The view −2..1 × −1.5..1.5 is inferred from the existing summary (δ = 3/512 and |c| ≤ 2.5). The handout does not give it.</p>
+</div>
+<div class="panel">
+<b>Bit budget of a Q format</b>
+<div class="row"><label for="pw2-qm">m (int bits incl. sign)</label><input type="range" id="pw2-qm" min="2" max="20" value="8"><span id="pw2-qmv" class="mono"></span></div>
+<div class="row"><label for="pw2-qz">zoom 2^</label><input type="range" id="pw2-qz" min="0" max="26" value="0"><span id="pw2-qzv" class="mono"></span></div>
+<div class="row"><label for="pw2-qv">view</label><select id="pw2-qv"><option value="3,2.5">−2..1 × ±1.5 (|c| ≤ 2.5)</option><option value="3.5,3.05">−2.5..1 × ±1.75 (|c| ≤ 3.05)</option></select></div>
+<div class="scroll"><div id="pw2-qbits" class="pw2-bits" aria-label="32 bits of the Q format"></div><div id="pw2-qw" class="pw2-bits w" aria-hidden="true"></div></div>
+<div class="legend"><span><i style="background:var(--waste-s)"></i>sign</span><span><i style="background:var(--use-s)"></i>integer bits needed</span><span><i style="background:var(--use-s);opacity:.55"></i>integer headroom</span><span><i style="background:var(--panel2)"></i>fraction</span><span><i style="outline:2px solid var(--waste);outline-offset:-2px"></i>MSB of δ</span></div>
+<div id="pw2-qout" class="res" aria-live="polite"></div>
+<p class="small">Row 2 = bit weight (2<sup>w</sup>). Bits to the right of the δ marker are the sub-pixel precision that absorbs rounding errors. The error grows each iteration, so blocks appear somewhat before δ reaches 1 LSB (general knowledge, not from slides).</p>
+</div>
+</div>
+<div class="one"><b>Remember</b>Integer bits come from the escape condition plus |c|: worst value (4 + |c|max)², here 42.25, needs m ≥ 7. Every remaining bit goes to the fraction, because it buys zoom depth: Q8.24 keeps δ ≥ 1 LSB up to a zoom of 98 304 ≈ 2<sup>16.6</sup>.</div>
+<details class="q"><summary>Would Q4.28 work for the unzoomed picture?</summary>No. Q4.28 covers [−8, 8), but x² + y² can reach (4 + 2.5)² = 42.25 one iteration after the last passing test, so the sum (and x² alone, up to 42.25) wraps around. A wrapped sum can look negative and &lt; 4, and the point is then wrongly counted as inside. The smallest safe choice is Q7.25.</details>
+<details class="q"><summary>In Q8.24 at zoom 2<sup>10</sup>, how many LSB is δ?</summary>98 304 / 1024 = 96 LSB (δ = 3/512/2¹⁰ ≈ 5.7·10⁻⁶, LSB = 2⁻²⁴ ≈ 6·10⁻⁸). Still fine. At zoom 2¹⁷ it is 0.75 LSB, and neighbouring pixels collapse.</details>
+
+<!-- ============ 2 fixed idioms ============ -->
+<h3 id="pw2-fx">2 · Fixed-point idioms: one integer multiply, then move the point</h3>
+<div class="two">
+<div>
+<p>Add and subtract are plain integer ops when both operands share the format. Multiply: Qm.f × Qm.f = <b>Q2m.2f</b> in 64 bits. Shift right by f to return to Qm.f, which drops the top m and the bottom f bits (L3 p.12, hint 1 of PW2 §2.2). This is a sketch of the kernel that the hints lead to. It is <i>not</i> your submitted code:</p>
+<pre><code>typedef int32_t fxpt_8_24;                 // Q8.24
+#define FX_F      24
+#define FX(c)     ((fxpt_8_24)((c) * (1 &lt;&lt; FX_F)))  // constants only: folded at compile time
+
+static inline fxpt_8_24 fx_mul(fxpt_8_24 a, fxpt_8_24 b) {
+  return (fxpt_8_24)(((int64_t)a * b) &gt;&gt; FX_F);   // Q16.48 → Q8.24
+}
+
+uint16_t calc_mandelbrot_point_soft(fxpt_8_24 cx, fxpt_8_24 cy,
+                                    uint16_t n_max) {
+  fxpt_8_24 x = cx, y = cy, xx, yy, two_xy;
+  uint16_t n = 0;
+  do {
+    xx     = fx_mul(x, x);
+    yy     = fx_mul(y, y);
+    two_xy = (fxpt_8_24)(((int64_t)x * y) &gt;&gt; (FX_F - 1)); // ×2 folded into the shift
+    x = xx - yy + cx;
+    y = two_xy + cy;
+    n++;
+  } while ((xx + yy &lt; FX(4.0)) &amp;&amp; (n &lt; n_max));
+  return n;
+}</code></pre>
+<p class="small">The loop structure is that of L3 p.6. The or1300's <code>l.mul</code> returns only 32 bits, so the <code>int64_t</code> product becomes a call to <code>__muldi3</code> (per the existing summary, ch. 3).</p>
+</div>
+<div>
+<figure>
+<div class="pw2-rl">operands: two Q8.24 words (32 bits each)</div>
+<div class="pw2-seg" role="img" aria-label="Each operand: 8 integer bits and 24 fraction bits">
+<span class="k" style="flex:8">8<small>int</small></span><span style="flex:24">24<small>fraction</small></span></div>
+<div class="pw2-rl">full product: Q16.48 in 64 bits</div>
+<div class="pw2-seg" role="img" aria-label="64-bit product: bits 63 to 56 dropped, bits 55 to 24 kept, bits 23 to 0 truncated">
+<span class="x" style="flex:8">63..56<small>drop</small></span><span class="k" style="flex:32">55..24<small>keep → Q8.24</small></span><span class="h" style="flex:24">23..0<small>truncate</small></span></div>
+<div class="pw2-rl">without the cast: <code>a*b</code> computed in 32 bits</div>
+<div class="pw2-seg" role="img" aria-label="Without widening only bits 31 to 0 of the product exist">
+<span class="x" style="flex:32">63..32<small>never computed</small></span><span class="h" style="flex:32">31..0<small>then &gt;&gt; 24: garbage</small></span></div>
+<figcaption>Widths to scale. <code>&gt;&gt; 24</code> keeps bits 55..24. The dropped top byte must be a pure sign extension, which the range proof of §1 guarantees. The bottom 24 bits are lost precision (truncation, not rounding).</figcaption>
+</figure>
+<p><b>Overflow</b> (hint 2: "there is no detection"). The CPU sets no flag you check, so you prevent overflow in one of three ways:</p>
+<ul>
+<li>by <b>proof</b>: the escape-test bound of §1 sets m;</li>
+<li>by <b>wider intermediates</b>: the 64-bit product;</li>
+<li>by <b>exiting early</b>: |x| ≥ 2 or |y| ≥ 2 already means escaped.</li>
+</ul>
+<p>Saturating arithmetic would also work but costs a compare per operation (general knowledge).</p>
+<p><b>Underflow</b>: a value below 2<sup>−f/2</sup> squares to 0, and every product loses its bottom f bits. On a negative product the arithmetic shift <code>&gt;&gt;</code> rounds toward −∞, not toward 0 (general knowledge; for negative values C leaves the shift implementation-defined, and GCC uses an arithmetic shift).</p>
+<p><b>Cheaper but less precise</b>: <code>(x &gt;&gt; 12) * (y &gt;&gt; 12)</code> stays in 32 bits (no <code>__muldi3</code>), but each operand keeps only 12 fraction bits. That trades zoom depth for speed (inferred trade-off, ask whether you used it).</p>
+</div>
+</div>
+<div class="trap"><b>Three bugs that compile cleanly</b><code>(int64_t)(a * b)</code> casts <i>after</i> the 32-bit multiply has already overflowed: cast an operand instead. <code>xx + yy &lt; 4</code> compares against raw 4 = 4·2⁻²⁴, so every point escapes at once: write <code>4 &lt;&lt; 24</code> or <code>FX(4.0)</code>. Any <code>float</code> left in the hot loop (a <code>2.0 *</code>, a conversion) brings back the soft-float library calls (§5).</div>
+<details class="q"><summary>Without widening, from which |x| does <code>x*x</code> in Q8.24 already overflow 32 bits?</summary>The raw product is x²·2⁴⁸. It exceeds 2³¹ when x² ≥ 2⁻¹⁷, i.e. |x| ≥ 2⁻⁸·⁵ ≈ 0.0028. So practically every pixel is wrong, not only the large values.</details>
+<details class="q"><summary>Why shift by 23 for 2xy?</summary>x·y is Q16.48. Multiplying by 2 is a left shift by 1, and that combines with the right shift by 24 into one right shift by 23. It saves an instruction and keeps one more bit of precision.</details>
+
+<!-- ============ 3 own float ============ -->
+<h3 id="pw2-fl">3 · Your own float: drop everything the loop does not need</h3>
+<div class="two">
+<div>
+<figure>
+<div class="pw2-seg" role="img" aria-label="PW2 suggested float: sign bit 31, magnitude bits 30 to 8, exponent bits 7 to 0 in excess-250">
+<span class="x" style="flex:3">31<small>s</small></span><span class="k" style="flex:23">30 … 8<small>magnitude, 23 bits, 0.5 ≤ mag &lt; 1</small></span><span class="e" style="flex:8">7..0<small>exp −250</small></span></div>
+<figcaption>The format PW2 §2.3 offers (bit widths to scale; the sign cell is widened for its label). Value = (−1)<sup>s</sup> · mag · 2<sup>E − 250</sup>. The handout's "1.0 &lt; mag &lt;= 0.0" is a typo. Read it as a normalised fraction 0.5 ≤ mag &lt; 1, with bit 30 always 1 and no hidden bit (inferred from PW2 §2.3; it matches your report's encodings 1.0 → 0x400000FB, 3.0 → 0x600000FC, see the <a href="#ch3">ch. 3 encoder</a>).</figcaption>
+</figure>
+<p><b>Why it beats the library</b> (L3 p.15, PW2 §1.2):</p>
+<ul>
+<li>The exponent is one <code>&amp; 0xFF</code> (no shift) and the magnitude one <code>&amp; 0x7FFFFF00</code>.</li>
+<li>There is no hidden bit to restore, and no NaN, infinity, denormal or rounding-mode handling.</li>
+<li>×2 is <code>E + 1</code>.</li>
+<li>The escape test x² + y² &lt; 4 = 0.5·2³ reduces to <b>stored E ≤ 252</b> for the (positive) sum.</li>
+<li>The functions can be <code>static inline</code>, which removes the call and the stack frame.</li>
+</ul>
+<p><b>Multiply</b>: s = s<sub>a</sub> ⊕ s<sub>b</sub>; the 23 × 23-bit magnitude product lies in [0.25, 1), as 46 bits. Keep the top 23 bits. If the product is &lt; 0.5, shift left once and decrement E (at most one normalisation step). Then E = E<sub>a</sub> + E<sub>b</sub> − 250.</p>
+<p><b>Add</b>: order the operands by magnitude, shift the smaller right by E<sub>a</sub> − E<sub>b</sub>, then add or subtract the magnitudes according to the signs. Renormalise: after a carry shift right once (E + 1); after a cancellation shift left by the count of leading zeros (a loop, or <code>__clzsi2</code>).</p>
+<div class="trap"><b>The range ends at 32</b>E ∈ [0, 255] means e ∈ [−250, +5], so |value| &lt; 2⁵ = 32. But §1 showed that x² can reach 42.25. 6.5 × 6.5 needs E = 256, which carries out of the 8-bit field into the magnitude. Excess-250 buys tiny numbers (down to 2⁻²⁵¹) at the cost of headroom. Fix it with the early exit (|x| ≥ 2 or |y| ≥ 2 ⇒ escaped) or by saturating E. Try the 6.5 × 6.5 preset below. (Inferred from PW2 §2.3; ask how you handled it.)</div>
+</div>
+<div>
+<div class="pw2-st" id="pw2-st">
+<div class="top">
+<div class="row" style="margin:0"><select id="pw2-fop" aria-label="Operation"><option value="mul">a × b</option><option value="add">a + b</option></select><label for="pw2-fa">a</label><input id="pw2-fa" value="1.5" size="7" class="mono"><label for="pw2-fb">b</label><input id="pw2-fb" value="-2" size="7" class="mono"></div>
+<div class="row" style="margin:8px 0 0"><button class="btn" data-pw2f="mul,1.5,-2">1.5 × −2</button><button class="btn" data-pw2f="mul,6.5,6.5">6.5 × 6.5</button><button class="btn" data-pw2f="add,3,0.25">3 + 0.25</button><button class="btn" data-pw2f="add,1,-0.999">1 + (−0.999)</button></div>
+</div>
+<div class="body" aria-live="polite">
+<div><span class="ph" id="pw2-fph"></span> <span class="small" id="pw2-fn"></span></div>
+<div id="pw2-fwhy" style="margin-top:6px"></div>
+<div class="ops" id="pw2-fbits"></div>
+</div>
+<div class="ctl"><button class="btn" id="pw2-fprev">◀ Back</button><button class="btn" id="pw2-fnext">Next ▶</button><button class="btn" id="pw2-fall">Show result</button></div>
+</div>
+<p class="small">Truncating arithmetic on the PW2 format, with no rounding (an assumption: the handout does not fix rounding). Colours: <span class="w">sign</span>, <span class="u">magnitude</span>, exponent in amber.</p>
+</div>
+</div>
+<details class="q"><summary>Encode −0.75 and 4.0 in the PW2 format.</summary>−0.75 = −0.75·2⁰: s = 1, mag bits 30 and 29 set, E = 0 + 250 = 0xFA, giving 0xE00000FA. 4.0 = 0.5·2³: 0x40000000 | (253 = 0xFD), giving 0x400000FD. Hence "&lt; 4" ⇔ E ≤ 252.</details>
+<details class="q"><summary>Why is your float still about 6.5× slower than Q8.24?</summary>Every operation unpacks fields, aligns or renormalises (with a data-dependent shift or a leading-zero count), handles signs separately, and still needs a wide product. Fixed point is one <code>__muldi3</code> plus a shift per multiply and one instruction per add, with no normalisation at all.</details>
+
+<!-- ============ 4 measurements ============ -->
+<h3 id="pw2-meas">4 · Reading the measurements</h3>
+<div class="two">
+<div>
+<figure>
+<div class="pw2-chart" role="img" aria-label="Run time of the PW2 Mandelbrot on the board: float library 90.98 s, own float 60.73 s, Q8.24 fixed 9.29 s">
+<div class="pw2-row" title="float library: 90.98 s = 5.40 G cycles at 59.4 MHz"><span>float library</span><span class="t"><i class="w" style="width:90.98%"></i></span><span class="v">90.98 s</span></div>
+<div class="pw2-row" title="own float: 60.73 s = 3.61 G cycles; 1.50× faster than the library"><span>own float</span><span class="t"><i class="w" style="width:60.73%"></i></span><span class="v">60.73 s</span></div>
+<div class="pw2-row" title="Q8.24 fixed: 9.29 s = 0.55 G cycles; 9.79× faster than the library"><span>Q8.24 fixed</span><span class="t"><i style="width:9.29%"></i></span><span class="v">9.29 s</span></div>
+<div class="pw2-row ax" aria-hidden="true"><span></span><span class="t"><b style="left:0">0</b><b style="left:25%">25</b><b style="left:50%">50</b><b style="left:75%">75</b><b style="left:100%">100 s</b></span><span></span></div>
+</div>
+<figcaption>Your PW2 run (512 × 512, n_max 64, runtime counter at 59.4 MHz; numbers from your report via the existing summary, ch. 3). Linear axis. Red bars use floating point, the blue bar fixed point.</figcaption>
+</figure>
+<div class="scroll"><table><thead><tr><th>derived</th><th class="n">float lib</th><th class="n">own float</th><th class="n">Q8.24</th></tr></thead><tbody>
+<tr><td data-l="derived">cycles = t · 59.4 MHz</td><td class="n" data-l="float lib">5.40 G</td><td class="n" data-l="own float">3.61 G</td><td class="n" data-l="Q8.24">0.55 G</td></tr>
+<tr><td data-l="derived">speed-up vs library</td><td class="n" data-l="float lib">1×</td><td class="n" data-l="own float">1.50×</td><td class="n" data-l="Q8.24">9.79×</td></tr>
+<tr><td data-l="derived">≈ cycles / iteration</td><td class="n" data-l="float lib">1 400</td><td class="n" data-l="own float">900</td><td class="n" data-l="Q8.24">140</td></tr>
+</tbody></table></div>
+<p class="small">The cycles-per-iteration row comes from the existing summary. It implies ≈ 3.9 M iterations in total, i.e. ≈ 15 per pixel on average (derived). Fixed over own float: 60.73 / 9.29 = 6.5×.</p>
+</div>
+<div>
+<figure>
+<div class="pw2-chart" role="img" aria-label="Float over fixed run-time ratio for the same executables on different architectures, from lecture 4: between 7.8 and 54.4 times">
+<div class="pw2-row" title="no I$, no SPM: 4123.9 s / 512.2 s"><span>no I$</span><span class="t"><i style="width:13.42%"></i></span><span class="v">8.1×</span></div>
+<div class="pw2-row" title="no I$, stack in SPM: 3919.1 s / 500.8 s"><span>no I$ + SPM</span><span class="t"><i style="width:13.04%"></i></span><span class="v">7.8×</span></div>
+<div class="pw2-row" title="1 KiB dm I$, no SPM: 1251.4 s / 83.0 s (the lecture's headline)"><span>1 KiB I$</span><span class="t"><i style="width:25.13%"></i></span><span class="v">15.1×</span></div>
+<div class="pw2-row" title="1 KiB dm I$, stack in SPM: 986.4 s / 71.0 s"><span>1 KiB I$ + SPM</span><span class="t"><i style="width:23.16%"></i></span><span class="v">13.9×</span></div>
+<div class="pw2-row" title="2 KiB dm I$, stack in SPM: 761.8 s / 14.0 s"><span>2 KiB I$ + SPM</span><span class="t"><i class="w" style="width:90.69%"></i></span><span class="v">54.4×</span></div>
+<div class="pw2-row" title="4 KiB dm I$, stack in SPM: 315.3 s / 14.0 s"><span>4 KiB I$ + SPM</span><span class="t"><i style="width:37.54%"></i></span><span class="v">22.5×</span></div>
+<div class="pw2-row" title="8 KiB dm I$, stack in SPM: 117.5 s / 14.0 s"><span>8 KiB I$ + SPM</span><span class="t"><i style="width:13.99%"></i></span><span class="v">8.4×</span></div>
+<div class="pw2-row" title="your board (8 KB I$): 90.98 s / 9.29 s; different program setup, so not directly comparable"><span>yours (8 KB I$)</span><span class="t"><i class="m" style="width:16.32%"></i></span><span class="v">9.8×</span></div>
+<div class="pw2-row ax" aria-hidden="true"><span></span><span class="t"><b style="left:0">0</b><b style="left:25%">15</b><b style="left:50%">30</b><b style="left:75%">45</b><b style="left:100%">60×</b></span><span></span></div>
+</div>
+<figcaption>Speed-up float → fixed = float time / fixed time, computed from the L4 p.7 table (same executables, only the architecture changes). Linear axis to 60×. The red bar marks the outlier, the grey bar is your PW2 run. The raw times are charted in <a href="#ch4">ch. 4</a>.</figcaption>
+</figure>
+</div>
+</div>
+<p><b>How to read it.</b> The lecture's headline is "≈ 15× faster" (1 251.4 s vs 83.0 s, L4 p.2), and L4 p.3 asks whether that is only software. It is not:</p>
+<ul>
+<li>The float binary is <b>52.8 KiB</b> against <b>17.3 KiB</b> for the fixed one (L4 p.6), because the soft-float routines run inside the loop.</li>
+<li>With a 2 KiB I$ the fixed-point loop fits and drops to 14.0 s. Float still thrashes the cache, so the ratio peaks at 54×.</li>
+<li>With 8 KiB both fit. The ratio falls back to ≈ 8×, close to the no-cache ratios (≈ 8×), which are what is left of the pure arithmetic gap.</li>
+</ul>
+<p>Your 9.8× on the 8 KB-I$ board sits in that "both fit" regime (inferred). Your 1.5× for the own float is the PW2 §2.3 requirement ("faster than the built-in library") met, but modestly. Normalisation, not the format, is the remaining cost.</p>
+<div class="one"><b>Remember</b>Speed-up = old time / new time, and it belongs to a program <i>on</i> an architecture. Float → fixed removes work <i>and</i> code size, so the speed-up depends on whether the float library fits in the I$. Always quote the configuration with the factor.</div>
+<details class="q"><summary>Convert 9.29 s to cycles and to cycles per pixel.</summary>9.29 s × 59.4·10⁶ Hz = 5.52·10⁸ cycles. Divided by 512 × 512 = 262 144 pixels, that is ≈ 2 100 cycles per pixel, which is ≈ 15 iterations × 140 cycles.</details>
+<details class="q"><summary>Why does a bigger I$ beyond 2 KiB not help the fixed-point version (L4 p.7–8)?</summary>Its hot loop already fits in 2 KiB. Once there are no repeated misses, extra cache only costs area (14.0 s at 2, 4 and 8 KiB). The float version keeps improving up to 8 KiB because its library code does not fit before that.</details>
+
+<!-- ============ 5 port ============ -->
+<h3 id="pw2-port">5 · The port itself: what changes where</h3>
+<div class="two">
+<div>
+<table><thead><tr><th>File (PW2 §2.2)</th><th>Change</th></tr></thead><tbody>
+<tr><td><code>include/fractal_fxpt.h</code></td><td>the <code>typedef</code>. The point-function pointer <code>calc_frac_point_p</code>, <code>calc_mandelbrot_point_soft</code> and <code>draw_fractal</code> take your type instead of <code>float</code> for cx, cy, cx_0, cy_0 and delta</td></tr>
+<tr><td><code>src/fractal_fxpt.c</code></td><td>the iteration with the idioms of §2. <code>draw_fractal</code> steps <code>cx += delta</code> in fixed point (an exact integer add)</td></tr>
+<tr><td><code>src/main_fxpt.c</code></td><td>the view constants converted once, at compile time</td></tr>
+<tr><td>untouched</td><td><code>iter_to_bw</code>, <code>iter_to_grayscale</code>, <code>iter_to_colour(1)</code>, <code>ilog2</code>: they only see the iteration count (<code>uint16_t</code>), never a coordinate</td></tr>
+</tbody></table>
+<p>The own-float version repeats the same steps in <code>fractal_myflpt/</code> (PW2 §2.3).</p>
+</div>
+<div>
+<p><b>Keep float out of the hot path.</b> <code>FX(-2.0)</code> on a literal is folded by the compiler and costs nothing. <code>(fxpt_8_24)(cx_f * (1 &lt;&lt; 24))</code> on a runtime <code>float</code> calls <code>__mulsf3</code> and <code>__fixsfsi</code>. One leftover <code>float</code> inside the loop brings the library back, along with its I$ footprint (§4).</p>
+<p><b>Inline</b> the helpers (PW2 §1.2: "in-lining these functions also helps"). A call costs <code>l.jal</code>, the delay slot, saving registers and the return. That is a lot against a two-instruction add.</p>
+<p><b>What you should observe</b> (step 6): the same picture, much faster. Pixels on the boundary may change colour, because their iteration count is sensitive to tiny rounding differences between the formats (inferred from PW2 §2.2 step 6; what did you see?).</p>
+</div>
+</div>
+<div class="trap"><b>Function pointers hide types</b>The drawing code calls the iteration through <code>calc_frac_point_p</code>. If the typedef still says <code>float</code> while the function takes <code>fxpt_8_24</code>, a mismatched cast compiles. The value is then passed as a float bit pattern or converted, and the image is silently wrong. Change the typedef first (PW2 §2.2 step 3).</div>
+<details class="q"><summary>Why can the colour functions stay untouched in both ports?</summary>Their only inputs are <code>iter</code> and <code>n_max</code> (<code>uint16_t</code>). The number format lives entirely inside the iteration and the coordinate stepping.</details>
+</div></section>
+<script>
+(() => { try {
+  const g = id => document.getElementById(id);
+  const hx = (v, n = 8) => '0x' + (v >>> 0).toString(16).toUpperCase().padStart(n, '0');
+
+  /* ---- 1: Q-format bit budget ---- */
+  const qm = g('pw2-qm'), qz = g('pw2-qz'), qv = g('pw2-qv');
+  const q = () => {
+    const m = +qm.value, f = 32 - m, z = +qz.value;
+    const [vw, cmax] = qv.value.split(',').map(Number);
+    const worst = (4 + cmax) ** 2, need = Math.ceil(Math.log2(worst)) + 1; // incl. sign
+    const d0 = vw / 512, dz = d0 / 2 ** z, dl = dz * 2 ** f, dmsb = Math.floor(Math.log2(dz));
+    g('pw2-qmv').textContent = `Q${m}.${f}`;
+    g('pw2-qzv').textContent = `${z} (×${(2 ** z).toLocaleString('en-US')})`;
+    let h = '', w = '';
+    for (let b = 31; b >= 0; b--) {
+      const wt = b - f;
+      let c = b === 31 ? 's' : wt >= 0 ? (wt < need - 1 ? 'i' : 'hd') : '';
+      if (wt === dmsb) c += ' d';
+      h += `<span class="${c}" title="bit ${b}, weight 2^${wt}">${b}</span>`;
+      w += `<span>${b === 31 ? 's' : wt}</span>`;
+    }
+    g('pw2-qbits').innerHTML = h; g('pw2-qw').innerHTML = w;
+    const rangeOk = 2 ** (m - 1) > worst, dOk = dl >= 1;
+    g('pw2-qout').innerHTML =
+      `range ±${2 ** (m - 1)} vs worst x²+y² &lt; ${worst.toFixed(2)}: ${rangeOk ? `<span class="pw2-ok">fits, headroom ×${(2 ** (m - 1) / worst).toFixed(1)}</span>` : `<span class="pw2-bad">overflow, need m ≥ ${need}</span>`}<br>` +
+      `δ = ${vw}/512/2^${z} = ${dz.toExponential(2)} = <b>${dl >= 100 ? Math.round(dl).toLocaleString('en-US') : dl.toPrecision(3)} LSB</b>: ${dOk ? `<span class="pw2-ok">${Math.max(0, f + dmsb)} bits below the pixel step</span>` : '<span class="pw2-bad">below 1 LSB, neighbouring pixels collapse</span>'}<br>` +
+      `max zoom before δ &lt; 1 LSB: ${(d0 * 2 ** f).toPrecision(4)} ≈ 2^${Math.log2(d0 * 2 ** f).toFixed(1)} · squares underflow below 2^−${f / 2}`;
+  };
+  [qm, qz, qv].forEach(e => e.addEventListener('input', q)); q();
+
+  /* ---- 3: own-float step-through ---- */
+  const MB = 23, BIAS = 250, ONE = 2 ** MB, HALF = 2 ** (MB - 1);
+  const enc = v => {
+    if (v === 0) return {s: 0, M: 0, E: 0, ok: true};
+    const s = v < 0 ? 1 : 0, a = Math.abs(v);
+    let e = Math.floor(Math.log2(a)) + 1, mag = a / 2 ** e;
+    if (mag >= 1) { mag /= 2; e++; } if (mag < 0.5) { mag *= 2; e--; }
+    const E = e + BIAS;
+    return {s, M: Math.floor(mag * ONE), E, ok: E >= 0 && E <= 255};
+  };
+  const word = x => ((x.s << 31) | (x.M << 8) | (x.E & 255)) >>> 0;
+  const val = x => x.M === 0 ? 0 : (x.s ? -1 : 1) * x.M / ONE * 2 ** (x.E - BIAS);
+  const bitsRow = (x, lab) => {
+    const w = word(x); let h = '';
+    for (let b = 31; b >= 0; b--) { const v = (w >>> b) & 1; h += `<span class="${b === 31 ? 's' : b >= 8 ? 'm' : 'e'}${v ? ' b1' : ''}">${v}</span>`; }
+    return `<div class="opl">${lab}: ${hx(w)} · s=${x.s} · mag=${(x.M / ONE).toPrecision(7)} · E=${x.E} (e=${x.E - BIAS}) · value ${+val(x).toPrecision(7)}</div><div class="scroll"><div class="pw2-bits">${h}</div></div>`;
+  };
+  let steps = [], k = 0;
+  const build = () => {
+    const op = g('pw2-fop').value, av = Number(g('pw2-fa').value), bv = Number(g('pw2-fb').value);
+    steps = [];
+    if (!Number.isFinite(av) || !Number.isFinite(bv)) { steps.push({p: 'Input', w: '<span class="pw2-bad">Enter two numbers.</span>', r: []}); return; }
+    const A = enc(av), B = enc(bv);
+    if (!A.ok || !B.ok) { steps.push({p: 'Encode', w: '<span class="pw2-bad">An operand is outside the format (|v| must be below 32 and above 2^−251).</span>', r: []}); return; }
+    const rows = [bitsRow(A, 'a'), bitsRow(B, 'b')];
+    steps.push({p: 'Unpack', w: `Encode both: normalise to 0.5 ≤ mag &lt; 1, exponent + 250. Unpacking is <code>w &gt;&gt; 31</code>, <code>w &amp; 0x7FFFFF00</code> and <code>w &amp; 0xFF</code>. No hidden bit, no special cases.`, r: rows});
+    if (A.M === 0 || B.M === 0) {
+      const R = op === 'mul' ? {s: 0, M: 0, E: 0} : (A.M === 0 ? B : A);
+      steps.push({p: 'Result', w: 'One operand is zero (magnitude 0): handled as a special case.', r: rows.concat(bitsRow(R, 'result'))}); return;
+    }
+    const exact = op === 'mul' ? av * bv : av + bv;
+    let R;
+    if (op === 'mul') {
+      const s = A.s ^ B.s, P = A.M * B.M; // < 2^46: exact in a double
+      steps.push({p: 'Sign', w: `s = ${A.s} ⊕ ${B.s} = <b>${s}</b>.`, r: rows});
+      steps.push({p: 'Multiply magnitudes', w: `${hx(A.M, 6)} × ${hx(B.M, 6)} = 0x${P.toString(16).toUpperCase()} (46 bits, value ${(P / ONE / ONE).toPrecision(7)} ∈ [0.25, 1)). In C: a 64-bit product (<code>__muldi3</code>), or pre-shifted 16-bit halves.`, r: rows});
+      let M, E = A.E + B.E - BIAS, norm;
+      if (P >= 2 ** (2 * MB - 1)) { M = Math.floor(P / ONE); norm = 'Product ≥ 0.5: already normalised. Keep the top 23 bits (P &gt;&gt; 23).'; }
+      else { M = Math.floor(P / HALF); E -= 1; norm = 'Product &lt; 0.5: shift left once (keep P &gt;&gt; 22) and subtract 1 from the exponent. At most one such step for a multiply.'; }
+      steps.push({p: 'Normalise', w: norm + ` mag = ${(M / ONE).toPrecision(7)}.`, r: rows});
+      steps.push({p: 'Exponent', w: `E = ${A.E} + ${B.E} − 250${P >= 2 ** (2 * MB - 1) ? '' : ' − 1'} = <b>${E}</b>${E > 255 ? ' <span class="pw2-bad">&gt; 255: overflow. The 8-bit field cannot hold it, and an unchecked OR would carry into the magnitude.</span>' : E < 0 ? ' <span class="pw2-bad">&lt; 0: underflow, flush to 0.</span>' : ' (fits in 0..255).'}`, r: rows});
+      R = {s, M, E};
+    } else {
+      let X = A, Y = B;
+      if (Y.E > X.E || (Y.E === X.E && Y.M > X.M)) { X = B; Y = A; }
+      const d = X.E - Y.E, My = d > 31 ? 0 : Math.floor(Y.M / 2 ** d);
+      steps.push({p: 'Align', w: `Larger magnitude first. Shift the smaller magnitude right by E difference ${X.E} − ${Y.E} = ${d}: ${hx(Y.M, 6)} → ${hx(My, 6)}${d ? ' (the bits shifted out are lost)' : ''}.`, r: rows});
+      let M = X.s === Y.s ? X.M + My : X.M - My, E = X.E, why;
+      why = `${X.s === Y.s ? 'Same signs: add' : 'Different signs: subtract'} the magnitudes. Result ${hx(M, 6)}, sign of the larger operand = ${X.s}.`;
+      steps.push({p: X.s === Y.s ? 'Add' : 'Subtract', w: why, r: rows});
+      let nw;
+      if (M === 0) { nw = 'Exact cancellation: the result is 0.'; E = 0; }
+      else if (M >= ONE) { M = Math.floor(M / 2); E += 1; nw = 'Carry out of bit 22: shift right once and add 1 to the exponent.'; }
+      else { let lz = 0; while (M < HALF) { M *= 2; lz++; } E -= lz; nw = lz ? `${lz} leading zero${lz > 1 ? 's' : ''} after the subtraction: shift left by ${lz} and subtract ${lz} from the exponent (a loop or <code>__clzsi2</code>). The new low bits are zeros, so precision is lost (cancellation, L3 p.15).` : 'Already normalised.'; }
+      steps.push({p: 'Normalise', w: nw + (E > 255 ? ' <span class="pw2-bad">Exponent overflow.</span>' : ''), r: rows});
+      R = {s: M === 0 ? 0 : X.s, M, E};
+    }
+    const bad = R.E > 255 || R.E < 0;
+    const RR = bad ? {s: R.s, M: R.M, E: R.E & 255} : R;
+    steps.push({p: 'Pack', w: bad ? `<span class="pw2-bad">Packed with E &amp; 0xFF = ${R.E & 255}: the stored value is ${+val(RR).toPrecision(6)} instead of ${+exact.toPrecision(6)}. Guard against this (early exit or saturation).</span>` : `(s &lt;&lt; 31) | (mag &lt;&lt; 8) | E. Exact result ${+exact.toPrecision(9)}, stored ${+val(R).toPrecision(9)} (truncation error ${(exact - val(R)).toExponential(1)}).`, r: rows.concat(bitsRow(RR, 'result'))});
+  };
+  const show = () => {
+    const s = steps[k];
+    g('pw2-fph').textContent = s.p; g('pw2-fn').textContent = `step ${k + 1} / ${steps.length}`;
+    g('pw2-fwhy').innerHTML = s.w; g('pw2-fbits').innerHTML = s.r.join('');
+    g('pw2-fprev').disabled = k === 0; g('pw2-fnext').disabled = k === steps.length - 1;
+  };
+  const reset = () => { build(); k = 0; show(); };
+  ['pw2-fop', 'pw2-fa', 'pw2-fb'].forEach(id => g(id).addEventListener('input', reset));
+  g('pw2-fprev').addEventListener('click', () => { if (k > 0) { k--; show(); } });
+  g('pw2-fnext').addEventListener('click', () => { if (k < steps.length - 1) { k++; show(); } });
+  g('pw2-fall').addEventListener('click', () => { k = steps.length - 1; show(); });
+  document.querySelectorAll('#pw2 [data-pw2f]').forEach(btn => btn.addEventListener('click', () => {
+    const [op, a, b] = btn.dataset.pw2f.split(',');
+    g('pw2-fop').value = op; g('pw2-fa').value = a; g('pw2-fb').value = b; reset();
+  }));
+  reset();
+} catch (e) { console.error('pw2', e); } })();
+</script>

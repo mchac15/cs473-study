@@ -37,4 +37,6 @@ nobody asks twice:
 - Measured speed-up DMA vs PIO: ~3.1x (student, 2026-12-11)
 ```
 
-Check `pw/notes.md` **before** asking.
+Check `pw/notes.md` **before** asking. Pending questions are collected in
+`pw/open-questions.md`. Ask from there when the student has time, and move each answer
+to `pw/notes.md`.

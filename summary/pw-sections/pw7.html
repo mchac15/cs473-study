@@ -1,0 +1,364 @@
+<style>
+#pw7 .pw7-fig{margin:14px 0 18px}
+#pw7 .pw7-fig svg{display:block;width:100%;height:auto;max-width:720px}
+#pw7 .pw7-fig figcaption{font-size:14px;color:var(--mute);margin-top:6px;max-width:72ch}
+#pw7 .pw7-cell{stroke-width:1.2}
+#pw7 .pw7-keep{fill:var(--use-s);stroke:var(--use)}
+#pw7 .pw7-sp{fill:var(--warn-s);stroke:var(--warn)}
+#pw7 .pw7-free{fill:var(--bg);stroke:var(--line)}
+#pw7 .pw7-zero{fill:var(--panel2);stroke:var(--line)}
+#pw7 .pw7-t{fill:var(--ink);font:11px "IBM Plex Mono",monospace}
+#pw7 .pw7-tm{fill:var(--mute);font:11px "IBM Plex Sans",sans-serif}
+#pw7 .pw7-th{fill:var(--ink);font:600 12.5px "IBM Plex Sans",sans-serif}
+#pw7 .pw7-ax{stroke:var(--line);stroke-width:1}
+#pw7 .pw7-ink{stroke:var(--ink);fill:var(--ink)}
+#pw7 .pw7-run{fill:var(--use)}
+#pw7 .pw7-lat{fill:var(--waste)}
+#pw7 .pw7-idle{fill:var(--line)}
+#pw7 .pw7-ovf{fill:var(--waste-s);stroke:var(--waste)}
+#pw7 .pw7-used{fill:var(--use-s);stroke:var(--use)}
+#pw7 .pw7-sv{fill:var(--warn-s);stroke:var(--warn)}
+#pw7 .pw7-info{min-height:2.6em;font-size:14.5px}
+#pw7 .pw7-regs{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:6px;margin-top:10px;font:13px "IBM Plex Mono",monospace}
+#pw7 .pw7-regs div{border:1px solid var(--line);border-radius:6px;padding:4px 8px;background:var(--panel)}
+#pw7 .pw7-regs div.pw7-ch{border-color:var(--use);background:var(--use-s)}
+#pw7 .pw7-regs b{display:block;font:600 12px "IBM Plex Sans",sans-serif;color:var(--mute)}
+#pw7 .pw7-hooks{display:grid;grid-template-columns:repeat(auto-fit,minmax(13em,1fr));gap:10px;margin:10px 0}
+#pw7 .pw7-hooks div{border-top:3px solid var(--use);padding-top:8px;font-size:15px}
+#pw7 .pw7-metrics{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:14.5px;margin:6px 0}
+#pw7 .pw7-metrics b{font-variant-numeric:tabular-nums}
+#pw7 input[type=range]{width:100%;max-width:420px;min-height:32px;padding:0}
+</style>
+<section class="band ch" id="pw7"><div class="wrap">
+<span class="tag">PW7 · Coroutines and multitasking (no lecture: handout + L2, L6)</span>
+<h2>PW7 · Coroutines, a cooperative task manager, and two cores</h2>
+<p class="lead">PW7 builds a tiny operating system in three layers: a <b>coroutine</b> library that switches between stacks, a <b>task manager</b> that schedules many coroutines and lets them wait for events, and a <b>dual-core</b> version where every shared update needs a lock (PW7 §1). The whole trick is one idea: a context switch is a function call that returns on a different stack.</p>
+<div class="trap"><b>What this section does not do</b>It explains the mechanisms PW7 is built on, with toy numbers labelled as such. It does not give the report answers or the IMPLEMENT ME code: the map at the end tells you which file and which concept each question needs.</div>
+
+<h3>1 · Subroutine vs coroutine, and the vocabulary around it</h3>
+<div class="two">
+<div>
+<p>A <b>subroutine</b> runs from its start to its return, every time. A <b>coroutine</b> has several entry points: it can <b>yield</b> in the middle and later <b>resume</b> right there with its local state intact (PW7 §2). It is created, resumed and scheduled explicitly by the program, not by an OS. Windows fibers, C++20 coroutines and Python generators/async are the same idea under other names (PW7 §2).</p>
+<p>PW7's library is <b>stackful</b>: each coroutine owns a full stack, so it can yield from inside nested calls. That is also why each task needs memory "allocated from a region" (PW7 §3).</p>
+</div>
+<div class="scroll"><table class="stack"><thead><tr><th>Pair</th><th>The difference in one line</th></tr></thead><tbody>
+<tr><td data-l="Pair">Concurrency / parallelism</td><td data-l="Difference">Several tasks in progress, steps interleaved (one core is enough) / steps executing at the same instant (needs ≥ 2 cores).</td></tr>
+<tr><td data-l="Pair">Cooperative / preemptive</td><td data-l="Difference">A task gives the CPU back itself (yield, wait) / a timer exception takes it away at any instruction (L6 p.9: the tick timer is the "task scheduler request").</td></tr>
+<tr><td data-l="Pair">Thread / coroutine</td><td data-l="Difference">Scheduled by a kernel, usually preemptively / switched explicitly by the program.</td></tr>
+<tr><td data-l="Pair">Stackful / stackless</td><td data-l="Difference">Own stack, can yield from any call depth / state kept in one frame object, yields only from its own body.</td></tr>
+</tbody></table></div>
+</div>
+
+<h3>2 · What a switch must save, and why the answer is the ABI</h3>
+<div class="two">
+<div>
+<p>A coroutine switch is reached through an ordinary <code>l.jal</code>. By the OpenRISC calling convention the <b>caller</b> has already preserved any caller-saved register it still needs (L2 p.8). So the switch only owes the code it leaves what any called function owes: the <b>callee-saved</b> registers, which per L2 p.9 are r1 (SP), r2 (FP), r9 (link), r10 (thread-local storage) and the even registers r14–r30.</p>
+<p>An exception is different: it lands between two arbitrary instructions, nobody prepared for it, so the handler must save everything it touches. In practice that means all 31 usable registers, plus the hardware's PC and SR copies in EPCR/ESR (L6 p.10). A <b>preemptive</b> scheduler driven by the tick timer would pay that full price on every switch.</p>
+<div class="one"><b>Remember</b>Cooperative switch = function call: save at most the callee-saved set and swap SP. Preemptive switch = exception: save every register plus PC and SR.</div>
+</div>
+<figure class="pw7-fig">
+<div class="row" role="group" aria-label="Switch type"><button class="btn on" id="pw7-regCoop" type="button">Cooperative (call)</button><button class="btn" id="pw7-regPre" type="button">Preemptive (exception)</button></div>
+<svg id="pw7-regSvg" viewBox="0 0 384 170" role="img" aria-label="The 32 OpenRISC registers, coloured by whether a context switch must preserve them"></svg>
+<p class="pw7-info" id="pw7-regInfo" aria-live="polite">Tap a register to see its ABI role.</p>
+<figcaption>All 32 registers, one cell each (to scale in count). Upper bound from the ABI (L2 p.9) and the exception rule (L6 p.10). What PW7's <code>coro.s</code> actually saves is Q5: compare it against this picture.</figcaption>
+</figure>
+</div>
+<div class="trap"><b>Trap: "the switch saves all registers"</b>Not needed for a cooperative switch, and saying so misses the point of Q5. The opposite trap: forgetting <b>r9</b>. The return address is what makes the final <code>l.jr r9</code> land in the <i>other</i> coroutine. And r1 is not pushed like the others: it is the one value stored <i>outside</i> the stack, because it is how you find the stack again.</div>
+<div class="trap"><b>Trap: r10</b>The ABI reserves r10 for <b>thread-local storage</b> and marks it callee-saved (L2 p.9). Ordinary compiled code leaves it alone, so a library can keep something per-coroutine there. Q4 asks what PW7's library keeps in it; the answer is in <code>coro.c</code>, not here.</div>
+
+<h3>3 · Run it: one resume and one yield, register by register</h3>
+<p class="small">Toy model with <b>example addresses</b> (main stack top 0x2000, coroutine stack top 0x1000; 1 cell = 1 word = 4 B, to scale). The saved context is drawn as 12 words: the callee-saved set minus r1, the ABI upper bound. The real library may save a different set (Q5). r10 is deliberately left out (Q4).</p>
+<div id="pw7-sw"></div>
+
+<h3>4 · One stack per task, carved from one region</h3>
+<div class="two">
+<div>
+<p>The task manager owns "a large memory region used as stack by tasks" and "an array of pointers to stacks of individual tasks" (PW7 §3). A paused task's whole state is therefore: its stack contents (frames + saved context) plus one saved SP. The task data (running?, which handler, which argument) is stored as the coroutine's data, reachable with <code>coro_data</code> (PW7 §3).</p>
+<p>Stacks grow <b>down</b> (L2: stack top in r1, grows towards lower addresses). With fixed-size stacks placed side by side, a task that goes deeper than its share writes into the stack below it. Nothing stops it: the VP has no MMU, the page-fault exceptions are "not implemented" (L6 p.9). The victim crashes later, when it resumes and pops a corrupted frame or return address.</p>
+<div class="one"><b>Remember</b>Stack size per task = deepest call chain of that task + one saved context. A cooperative task only needs room for the switch at the point where it yields, but <code>printf</code> and big local arrays count too.</div>
+</div>
+<figure class="pw7-fig">
+<label for="pw7-depth">Example: deepest stack use of task 1: <b id="pw7-depthV">600 B</b></label>
+<input type="range" id="pw7-depth" min="0" max="2000" step="50" value="600">
+<svg id="pw7-stkSvg" viewBox="0 0 384 128" role="img" aria-label="Example stack region with four 1 KiB task stacks; task 1 can overflow into task 0"></svg>
+<p class="pw7-info" id="pw7-stkInfo" aria-live="polite"></p>
+<figcaption>Example sizes, not PW7's: 4 tasks × 1 KiB, drawn to scale; other tasks' depths are fixed examples. Read the real region size, stack size and layout in <code>taskman.c</code>/<code>taskman.h</code>.</figcaption>
+</figure>
+</div>
+
+<h3>5 · The task manager: a loop, handlers, and waiting instead of spinning</h3>
+<p>The task manager is an abstraction on top of coroutines that handles a task's life cycle, scheduling and event-driven waiting (PW7 §3). Set-up order: <code>coro_glinit</code> per core, <code>taskman_glinit</code> once, register handlers, spawn the first tasks, then each core calls <code>taskman_loop</code>, which blocks until <code>taskman_stop</code> (PW7 §3).</p>
+<div class="pw7-hooks">
+<div><b>taskman_spawn</b><br>Creates a task (coroutine + stack from the region). Non-blocking; may be called from inside a task.</div>
+<div><b>taskman_wait(h, arg)</b><br>Pause until handler <code>h</code> agrees. <code>taskman_yield()</code> is simply <code>taskman_wait</code> with NULL (PW7 §3).</div>
+<div><b>on_wait(h, stack, arg)</b><br>Called when a task enters <code>taskman_wait</code>. Per the handout, "if it returns 0, yield is complete, and the main loop keeps iterating".</div>
+<div><b>can_resume(h, stack, arg)</b><br>Called by the main loop for a waiting task; returns 1 → the task is resumed.</div>
+<div><b>loop(h)</b><br>Called at the start of every main-loop iteration (e.g. poll a device once per pass).</div>
+<div><b>Handlers in PW7</b><br>tick (wait until a time point, <code>tick.c</code> is the model), semaphore (wait on a count), UART (wait for received data).</div>
+</div>
+<div class="two">
+<div>
+<p><b>Why handlers.</b> A task that polls in a loop ("is the byte there? no, again") holds the CPU and every other task waits. A task that calls <code>taskman_wait</code> gives the CPU back and lets the loop ask the handler on its behalf. On a cooperative system that difference is the whole latency story, as the timeline shows.</p>
+<p><b>Semaphore as a handler.</b> A semaphore counts free units: <i>wait</i> takes one or blocks while the count is 0, <i>signal</i> gives one back. Here "block" means "wait through a handler whose <code>can_resume</code> looks at the count". The argument passed to <code>taskman_wait</code> is how the handler knows which semaphore, or which time point (PW7 §3).</p>
+</div>
+<div>
+<div class="trap"><b>Trap: a cooperative system is only as responsive as its longest non-yielding stretch</b>No exception can take the CPU away. One task that computes for a long time without yielding, or that busy-waits, delays every other task by that much. Preemption (tick timer, L6 p.9) fixes that, at the price of a full register save and locks even on one core.</div>
+</div>
+</div>
+<figure class="pw7-fig">
+<div class="row" role="group" aria-label="Scenario"><button class="btn on" id="pw7-tlY" type="button">C yields every 2 units</button><button class="btn" id="pw7-tlN" type="button">C never yields</button></div>
+<svg id="pw7-tlSvg" viewBox="0 0 384 178" role="img" aria-label="Toy timeline of three cooperative tasks on one core"></svg>
+<div class="legend"><span><i style="background:var(--use)"></i>running</span><span><i style="background:var(--waste)"></i>ready, waiting for the CPU</span><span><i style="background:var(--line)"></i>loop idle (no task can resume)</span></div>
+<div class="pw7-metrics" id="pw7-tlM" aria-live="polite"></div>
+<figcaption>Toy model, not PW7 code or measurements. One core, round-robin over A, B, C. A waits on a tick handler (due every 6 units, runs 1). B waits on a UART handler (bytes arrive at the marks, 1 unit per byte). C has 12 units of computation. Time axis to scale; switch overhead ignored. Hover a bar for its interval.</figcaption>
+</figure>
+
+<h3>6 · Two cores: the same loop, the same data, at the same time</h3>
+<div class="two">
+<div>
+<p>In Part 2.2 both cores run <code>taskman_loop</code> over the one global <code>taskman</code> singleton (PW7 §3). Now two "read, decide, write" sequences can genuinely overlap. A typical window:</p>
+<pre><code>core 0                    core 1
+reads task T: not running
+                          reads task T: not running
+marks T running
+resumes T on T's stack    marks T running
+                          resumes T on T's stack  ← two CPUs, one stack</code></pre>
+<p>Each such window is a <b>critical section</b>. <code>TASKMAN_LOCK()</code>/<code>TASKMAN_RELEASE()</code> make it exclusive; the handout states that all handler functions are already called from within a critical section in the dual-core version (PW7 §3, Part 2.2).</p>
+</div>
+<div>
+<p><b>What a lock needs.</b> Two cores both doing "load flag, test, store flag" have the same race as above. A spin lock therefore relies on one <b>atomic</b> read-modify-write that the hardware guarantees cannot be split, and the lock word must be in memory both cores see coherently, not in one core's private cache (general knowledge, not from slides). How PW7's lock does it is Q10: read <code>support/src/locks.c</code>.</p>
+<div class="one"><b>Remember</b>Lock every read-then-write on shared manager state; keep the section short; release on every path; never yield or wait while holding the lock (the loop that would resume you needs that same lock).</div>
+<div class="trap"><b>Trap: "it works without locks, so it is correct"</b>The handout warns explicitly: races are rare and hard to reproduce, a run that looks fine proves nothing (PW7 §3, Part 2.2). Argue from the interleavings, not from the output.</div>
+</div>
+</div>
+<p class="small">See also the step-through race on a shared counter in <a href="#ch10">chapter 10</a> if it is still present.</p>
+
+<h3>7 · PW7 question map: where each answer lives</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Q</th><th>Concept here</th><th>Source to read</th><th>Ask yourself</th></tr></thead><tbody>
+<tr><td data-l="Q">1</td><td data-l="Concept">§1 table</td><td data-l="Source">PW7 §2</td><td data-l="Ask yourself">Which side of each pair is PW7's single-core task manager on?</td></tr>
+<tr><td data-l="Q">2</td><td data-l="Concept">§3 stepper</td><td data-l="Source"><code>src/part1.c</code> + output</td><td data-l="Ask yourself">Pair each printed line with the call that caused it. Which stack was active?</td></tr>
+<tr><td data-l="Q">3</td><td data-l="Concept">§3 stepper</td><td data-l="Source"><code>src/coro/coro.c</code></td><td data-l="Ask yourself">Which SP is saved where, and which is loaded, in each function?</td></tr>
+<tr><td data-l="Q">4</td><td data-l="Concept">§2, r10 trap</td><td data-l="Source">L2 p.9, <code>coro.c</code></td><td data-l="Ask yourself">What per-coroutine fact must the library find at any time without an argument?</td></tr>
+<tr><td data-l="Q">5</td><td data-l="Concept">§2 register map</td><td data-l="Source"><code>src/coro/coro.s</code></td><td data-l="Ask yourself">Colour each saved register on the map. Anything saved that the ABI does not require, or missing?</td></tr>
+<tr><td data-l="Q">6, 8, 9</td><td data-l="Concept">§5 hooks</td><td data-l="Source"><code>taskman.c</code>, <code>semaphore.c</code>, <code>uart.c</code>, model <code>tick.c</code></td><td data-l="Ask yourself">For each handler: when may the task continue at once, and what does the loop check later?</td></tr>
+<tr><td data-l="Q">7</td><td data-l="Concept">§6</td><td data-l="Source">task_data in <code>taskman.c</code></td><td data-l="Ask yourself">On one core, can the loop ever observe a task that is running? On two?</td></tr>
+<tr><td data-l="Q">10</td><td data-l="Concept">§6 lock box</td><td data-l="Source"><code>support/src/locks.c</code></td><td data-l="Ask yourself">Which instruction makes the test-and-set atomic, and where does the lock word live?</td></tr>
+<tr><td data-l="Q">11</td><td data-l="Concept">§6 interleaving</td><td data-l="Source">every access to <code>taskman</code> and task data</td><td data-l="Ask yourself">Between which read and which write could the other core change the same data?</td></tr>
+</tbody></table></div>
+
+<h3>Check yourself</h3>
+<details class="q"><summary>Why may a cooperative switch ignore r3–r8, r11–r13 and the odd registers?</summary><p>They are caller-saved (L2 p.9). The switch is entered with <code>l.jal</code>, so the code that called it already treated them as destroyed and saved whatever it still needed. On resume, the code continues as if a normal call returned.</p></details>
+<details class="q"><summary>A switch saves 12 words on the stack. How much memory does a paused task hold at least, and where?</summary><p>12 × 4 B = 48 B of saved context on its own stack, plus all its live frames below the stack top, plus one saved SP word outside the stack (in its coroutine record). Use the real count from <code>coro.s</code> in your own answer.</p></details>
+<details class="q"><summary>In the "C never yields" timeline, why is A late even though its tick handler is fine?</summary><p>The handler can only answer when the loop asks <code>can_resume</code>, and the loop only runs when the current task yields. A's delay is bounded by the longest non-yielding stretch of other tasks, not by the handler.</p></details>
+<details class="q"><summary>Why would a preemptive version need locks even on one core?</summary><p>A tick exception can switch tasks between the read and the write of a shared variable, so the same check-then-act race exists with one core. Cooperatively, a task only loses the CPU at its own yield points.</p></details>
+<details class="q"><summary>Task 1's stack is 1 KiB but its deepest call chain uses 1.2 KiB. What breaks, and when do you notice?</summary><p>It writes about 200 B into the neighbouring stack (the one at lower addresses). Nothing traps (no MMU, L6 p.9). The neighbour fails later, when it resumes or returns through the overwritten frames: a wrong return address or garbage locals.</p></details>
+<details class="q"><summary>Why must a task never call taskman_wait while it holds TASKMAN_LOCK?</summary><p>Waiting returns to the main loop, which needs the same lock to pick the next task and to call handlers (which run inside a critical section, PW7 §3). The lock is never released: the loop spins forever (inferred from PW7 §3, Part 2.2).</p></details>
+</div></section>
+<script>
+(() => { try {
+  const NS = 'http://www.w3.org/2000/svg';
+  const el = (tag, attrs, txt) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (txt != null) e.textContent = txt; return e; };
+  const byId = id => document.getElementById(id);
+  const hex = n => '0x' + n.toString(16).toUpperCase().padStart(4, '0');
+
+  /* ---------- register map ---------- */
+  const role = r => {
+    if (r === 0) return ['constant 0 (hardware)', 'zero'];
+    if (r === 1) return ['stack pointer, callee-saved', 'sp'];
+    if (r === 2) return ['frame pointer, callee-saved', 'keep'];
+    if (r >= 3 && r <= 8) return ['argument ' + (r - 3) + ', caller-saved', 'free'];
+    if (r === 9) return ['link register (return address), callee-saved', 'keep'];
+    if (r === 10) return ['thread-local storage, callee-saved', 'keep'];
+    if (r === 11 || r === 12) return ['return value ' + (r === 11 ? 'lo' : 'hi') + ', caller-saved', 'free'];
+    return r % 2 === 0 ? ['general, callee-saved', 'keep'] : ['general, caller-saved', 'free'];
+  };
+  const regSvg = byId('pw7-regSvg'), regInfo = byId('pw7-regInfo');
+  let pre = false;
+  const drawRegs = () => {
+    regSvg.textContent = '';
+    const cw = 23, ch = 24, x0 = 8;
+    regSvg.appendChild(el('text', {x: x0, y: 14, class: 'pw7-th'}, pre ? 'Preemptive switch (exception): save' : 'Cooperative switch (function call): preserve'));
+    let nStack = 0, nSp = 0;
+    for (let r = 0; r < 32; r++) {
+      const [txt, k0] = role(r);
+      let k = k0;
+      if (pre && (k === 'free' || k === 'keep')) k = 'keep';
+      if (pre && k === 'sp') k = 'keep';
+      if (k === 'keep') nStack++; if (k === 'sp') nSp++;
+      const x = x0 + (r % 16) * cw, y = 24 + Math.floor(r / 16) * (ch + 4);
+      const g = el('g', {tabindex: 0, role: 'button', 'aria-label': 'r' + r + ': ' + txt, style: 'cursor:pointer'});
+      g.appendChild(el('rect', {x, y, width: cw - 2, height: ch, rx: 3, class: 'pw7-cell pw7-' + k}));
+      g.appendChild(el('text', {x: x + (cw - 2) / 2, y: y + 16, 'text-anchor': 'middle', class: k === 'free' || k === 'zero' ? 'pw7-tm' : 'pw7-t'}, 'r' + r));
+      const show = () => { regInfo.innerHTML = '<b>r' + r + '</b>: ' + txt + (pre ? (r === 0 ? '. Never saved.' : '. Saved: the interrupted code expected no register to change.') : (k === 'keep' ? '. Must survive the switch.' : k === 'sp' ? '. Stored in the coroutine record, not pushed: it locates the stack.' : k === 'zero' ? '. Never saved.' : '. Not owed: the caller already saved it if needed.')); };
+      g.addEventListener('click', show); g.addEventListener('focus', show);
+      regSvg.appendChild(g);
+    }
+    const ys = 92;
+    if (pre) {
+      [['EPCR', 'PC copy'], ['ESR', 'SR copy']].forEach((p, i) => {
+        const x = x0 + i * 70;
+        regSvg.appendChild(el('rect', {x, y: ys, width: 64, height: ch, rx: 3, class: 'pw7-cell pw7-keep'}));
+        regSvg.appendChild(el('text', {x: x + 32, y: ys + 16, 'text-anchor': 'middle', class: 'pw7-t'}, p[0]));
+      });
+      regSvg.appendChild(el('text', {x: x0 + 146, y: ys + 16, class: 'pw7-tm'}, 'hardware copies (L6 p.10)'));
+    }
+    const words = pre ? nStack + 2 : nStack;
+    regSvg.appendChild(el('text', {x: x0, y: 140, class: 'pw7-th'}, pre ? `${nStack} registers + EPCR + ESR = ${words} words = ${words * 4} B` : `${nStack} words on the stack (${nStack * 4} B) + SP kept aside`));
+    regSvg.appendChild(el('text', {x: x0, y: 160, class: 'pw7-tm'}, pre ? 'L6 p.10: "store all the 31 registers on stack?"' : 'ABI upper bound (L2 p.9); check coro.s for the real set'));
+    byId('pw7-regCoop').classList.toggle('on', !pre); byId('pw7-regPre').classList.toggle('on', pre);
+    regInfo.textContent = 'Tap a register to see its ABI role.';
+  };
+  byId('pw7-regCoop').addEventListener('click', () => { pre = false; drawRegs(); });
+  byId('pw7-regPre').addEventListener('click', () => { pre = true; drawRegs(); });
+  drawRegs();
+
+  /* ---------- switch stepper ---------- */
+  const CTX = 12, W = 4, MTOP = 0x2000, CTOP = 0x1000;
+  const code = [
+    ['main', 'coro_resume(c);          // main, on main stack'],
+    ['main', '/* main continues here */'],
+    ['co', 'void fn(void *arg) {      // the coroutine'],
+    ['co', '  ...; coro_yield(); ...'],
+    ['sw', 'switch(save_to, load_from):'],
+    ['sw', '  push callee-saved + r9   ; current stack'],
+    ['sw', '  *save_to = r1            ; park my SP'],
+    ['sw', '  r1 = *load_from          ; other stack'],
+    ['sw', '  pop callee-saved + r9    ; its values'],
+    ['sw', '  l.jr r9                  ; "return"']
+  ];
+  const ctx = (who, r9) => ({lab: 'saved ctx: ' + who, w: CTX, k: 'sv'});
+  const steps = [];
+  let S = {m: [{lab: 'main() frame', w: 6, k: 'used'}], c: [ctx('init', 'fn entry')], run: 'm', r9: '?', cs: "main's", savedM: null, savedC: null};
+  const sp = arr => (arr === 'm' ? MTOP : CTOP) - S[arr].reduce((a, f) => a + f.w, 0) * W;
+  S.savedC = sp('c');
+  const push = (phase, why, hl, chg) => steps.push({phase, why, hl, chg: chg || [], S: JSON.parse(JSON.stringify(S)), r1: sp(S.run)});
+  push('coro_init (before)', 'The coroutine stack already holds a prepared context whose saved r9 points at the entry of <code>fn</code>, and its saved SP is parked aside. Main runs on its own stack.', [0], []);
+  S.r9 = 'ret→main'; push('main calls resume', '<code>l.jal</code> puts the return address into r9 (hardware, L2 p.8). From here the switch is just a called function.', [0, 4], ['r9']);
+  S.m.push(ctx('main', 'ret→main')); push('push on main stack', "The switch stores main's callee-saved registers and r9 on <b>main's</b> stack. r1 drops by " + CTX * W + ' B.', [5], ['r1']);
+  S.savedM = sp('m'); S.run = 'c'; push('swap SP', "Main's SP is parked (" + hex(S.savedM) + '), the coroutine\'s SP is loaded. One register write and the CPU is "on" the other stack.', [6, 7], ['r1']);
+  S.c.pop(); S.savedC = null; S.r9 = 'fn entry'; S.cs = 'initial'; push('pop coroutine context', 'Popping the prepared context loads r9 = entry of fn and the initial callee-saved values. The stack is empty again.', [8], ['r1', 'r9', 'cs']);
+  S.c.push({lab: 'fn() frame', w: 4, k: 'used'}); S.cs = "fn's"; push('l.jr r9 → fn runs', 'The "return" lands at the start of fn. It builds its own frame on the coroutine stack, as any function would.', [9, 2], ['r1', 'cs']);
+  S.r9 = 'ret→fn'; push('fn calls yield', 'Same story mirrored: <code>l.jal</code> sets r9 to the instruction after <code>coro_yield()</code> inside fn.', [3, 4], ['r9']);
+  S.c.push(ctx('fn', 'ret→fn')); push('push on coroutine stack', "fn's registers and r9 go onto <b>its own</b> stack, on top of its live frame.", [5], ['r1']);
+  S.savedC = sp('c'); S.run = 'm'; S.savedM = null; push('swap SP', "The coroutine's SP is parked (" + hex(S.savedC) + "), main's parked SP is loaded back into r1.", [6, 7], ['r1']);
+  S.m.pop(); S.r9 = 'ret→main'; S.cs = "main's"; push('pop main context', "Main's registers come back exactly as they were before the call, r9 included.", [8], ['r1', 'r9', 'cs']);
+  push('l.jr r9 → back in main', 'Main continues after <code>coro_resume</code> as if an ordinary call returned. fn is frozen: its frame and its saved context stay on its stack, untouched.', [9, 1], []);
+  push('next resume', 'The next resume repeats steps 2–5, but the popped context is the one fn saved: r9 = ret→fn, so fn returns from <code>coro_yield()</code> with its locals intact. That is the whole "resume where it left off".', [0, 3], []);
+
+  const host = byId('pw7-sw');
+  host.innerHTML = '<div class="stp"><div class="stp-top"><b>Switch at register level (toy)</b><span><span class="stp-phase" id="pw7-swPh"></span> · <span id="pw7-swN"></span></span></div><div class="stp-body"><div class="stp-mach" id="pw7-swM"></div><div class="stp-code" id="pw7-swC" aria-label="Code"></div></div><div class="stp-why" id="pw7-swW" aria-live="polite"></div><div class="stp-ctl"><button class="btn" type="button" id="pw7-swB">◀ Back</button><button class="btn" type="button" id="pw7-swF">Next ▶</button><button class="btn" type="button" id="pw7-swR">Restart</button></div></div>';
+  const escH = s => String(s).replace(/[&<>]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;'}[c]));
+  let si = 0;
+  const px = 5.2, top = 22;
+  const stackSvg = st => {
+    const svg = el('svg', {viewBox: '0 0 380 ' + (top + 32 * px + 24), role: 'img', 'aria-label': 'Main stack and coroutine stack with stack pointers'});
+    [['m', 'main stack', MTOP, 4], ['c', 'coroutine stack', CTOP, 190]].forEach(([k, name, base, x]) => {
+      const running = st.S.run === k;
+      svg.appendChild(el('text', {x, y: 14, class: 'pw7-th'}, name + (running ? ' (r1)' : '')));
+      svg.appendChild(el('rect', {x, y: top, width: 100, height: 32 * px, class: 'pw7-cell pw7-free'}));
+      let off = 0;
+      st.S[k].forEach(f => {
+        svg.appendChild(el('rect', {x, y: top + off * px, width: 100, height: f.w * px, class: 'pw7-cell pw7-' + f.k}));
+        svg.appendChild(el('text', {x: x + 4, y: top + off * px + Math.min(f.w * px, 14) - 3, class: 'pw7-t', style: 'font-size:9.5px'}, f.lab));
+        off += f.w;
+      });
+      const spv = base - off * W, ys = top + off * px;
+      svg.appendChild(el('line', {x1: x + 102, y1: ys, x2: x + 112, y2: ys, class: 'pw7-ink', 'stroke-width': running ? 2 : 1, 'stroke-dasharray': running ? '' : '3 2'}));
+      svg.appendChild(el('text', {x: x + 114, y: ys + 4, class: running ? 'pw7-t' : 'pw7-tm', style: 'font-size:9.5px'}, (running ? 'r1 ' : 'saved ') + hex(spv)));
+      svg.appendChild(el('text', {x, y: top + 32 * px + 14, class: 'pw7-tm'}, 'top ' + hex(base) + ', grows ↓'));
+    });
+    return svg;
+  };
+  const showSw = () => {
+    const st = steps[si];
+    byId('pw7-swPh').textContent = st.phase; byId('pw7-swN').textContent = 'Step ' + (si + 1) + ' of ' + steps.length;
+    const m = byId('pw7-swM'); m.textContent = ''; m.appendChild(stackSvg(st));
+    const regs = document.createElement('div'); regs.className = 'pw7-regs';
+    [['r1 (SP)', hex(st.r1), 'r1'], ['r9 (link)', st.S.r9, 'r9'], ['r2, r14…r30', st.S.cs + ' values', 'cs'], ['running on', st.S.run === 'm' ? 'main stack' : 'coroutine stack', 'x']].forEach(([a, b, k]) => {
+      const d = document.createElement('div'); if (st.chg.includes(k)) d.className = 'pw7-ch';
+      d.innerHTML = '<b>' + a + '</b>' + escH(b); regs.appendChild(d);
+    });
+    m.appendChild(regs);
+    byId('pw7-swC').innerHTML = code.map((c, k) => '<div class="' + (st.hl.includes(k) ? 'hl' : '') + '"><span class="ln">' + c[0] + '</span>' + escH(c[1]) + '</div>').join('');
+    byId('pw7-swW').innerHTML = st.why;
+    byId('pw7-swB').disabled = si === 0; byId('pw7-swF').disabled = si === steps.length - 1;
+  };
+  byId('pw7-swB').addEventListener('click', () => { si = Math.max(0, si - 1); showSw(); });
+  byId('pw7-swF').addEventListener('click', () => { si = Math.min(steps.length - 1, si + 1); showSw(); });
+  byId('pw7-swR').addEventListener('click', () => { si = 0; showSw(); });
+  showSw();
+
+  /* ---------- stack region ---------- */
+  const STK = 1024, depths = [300, 600, 450, 200], sx = 8, sw = 368, bpx = sw / (4 * STK);
+  const stkSvg = byId('pw7-stkSvg'), depth = byId('pw7-depth');
+  const drawStk = () => {
+    depths[1] = +depth.value; byId('pw7-depthV').textContent = depths[1] + ' B';
+    stkSvg.textContent = '';
+    stkSvg.appendChild(el('text', {x: sx, y: 14, class: 'pw7-tm'}, 'low addresses'));
+    stkSvg.appendChild(el('text', {x: sx + sw, y: 14, 'text-anchor': 'end', class: 'pw7-tm'}, 'high addresses'));
+    stkSvg.appendChild(el('text', {x: sx + sw / 2, y: 14, 'text-anchor': 'middle', class: 'pw7-tm'}, 'each stack grows ←'));
+    const y = 24, h = 44;
+    for (let i = 0; i < 4; i++) {
+      const x = sx + i * STK * bpx;
+      stkSvg.appendChild(el('rect', {x, y, width: STK * bpx, height: h, class: 'pw7-cell pw7-free'}));
+      const d = Math.min(depths[i], STK);
+      stkSvg.appendChild(el('rect', {x: x + (STK - d) * bpx, y, width: d * bpx, height: h, class: 'pw7-cell pw7-used'}));
+      stkSvg.appendChild(el('text', {x: x + 4, y: y + h + 16, class: 'pw7-t'}, 'task ' + i));
+    }
+    const ov = Math.max(0, depths[1] - STK);
+    if (ov > 0) {
+      const xr = sx + STK * bpx, w = Math.min(ov, 2 * STK) * bpx;
+      stkSvg.appendChild(el('rect', {x: xr - w, y: y - 4, width: w, height: h + 8, class: 'pw7-cell pw7-ovf'}));
+    }
+    const hit = ov > STK - depths[0];
+    stkSvg.appendChild(el('text', {x: sx, y: 118, class: 'pw7-th'}, ov ? `task 1 overflows by ${ov} B into task 0's stack` : `task 1 fits: ${STK - depths[1]} B to spare`));
+    byId('pw7-stkInfo').innerHTML = !ov ? 'Every task stays inside its own 1 KiB slice.' : hit ? '<span class="w">The overflow reaches task 0\'s live frames</span> (its deepest use is ' + depths[0] + ' B from the top). Task 0 will pop garbage when it resumes, long after the culprit ran.' : 'The overflow lands in task 0\'s unused part. Nothing visible happens yet: the bug waits for the day task 0 goes deeper.';
+  };
+  depth.addEventListener('input', drawStk); drawStk();
+
+  /* ---------- cooperative timeline ---------- */
+  const H = 26, tlSvg = byId('pw7-tlSvg'), x0 = 34, tw = 340, upx = tw / H;
+  const sim = chunk => {
+    let t = 0, nextA = 0, rem = 12; const arr = [3, 4, 11, 17], segs = [], lat = {A: [], B: []}; let bi = 0;
+    while (t < H) {
+      let ran = false;
+      for (const k of ['A', 'B', 'C']) {
+        if (t >= H) break;
+        if (k === 'A' && t >= nextA) { if (t > nextA) segs.push({k, s: nextA, e: t, lat: 1}); lat.A.push(t - nextA); segs.push({k, s: t, e: t + 1}); nextA += 6; t += 1; ran = true; }
+        else if (k === 'B' && bi < arr.length && arr[bi] <= t) { if (t > arr[bi]) segs.push({k, s: arr[bi], e: t, lat: 1}); lat.B.push(t - arr[bi]); segs.push({k, s: t, e: t + 1}); bi++; t += 1; ran = true; }
+        else if (k === 'C' && rem > 0) { const d = Math.min(chunk, rem); segs.push({k, s: t, e: t + d}); t += d; rem -= d; ran = true; }
+      }
+      if (!ran) { segs.push({k: 'idle', s: t, e: t + 1}); t += 1; }
+    }
+    return {segs, lat, arr};
+  };
+  const rows = {A: 30, B: 62, C: 94, idle: 126};
+  const drawTl = chunk => {
+    const r = sim(chunk); tlSvg.textContent = '';
+    Object.entries(rows).forEach(([k, y]) => {
+      tlSvg.appendChild(el('text', {x: 2, y: y + 13, class: 'pw7-th'}, k === 'idle' ? 'idle' : 'task ' + k));
+      tlSvg.appendChild(el('line', {x1: x0, y1: y + 22, x2: x0 + tw, y2: y + 22, class: 'pw7-ax'}));
+    });
+    for (let t = 0; t <= H; t += 2) {
+      const x = x0 + t * upx;
+      tlSvg.appendChild(el('line', {x1: x, y1: 152, x2: x, y2: 156, class: 'pw7-ax'}));
+      if (t % 4 === 0) tlSvg.appendChild(el('text', {x, y: 170, 'text-anchor': 'middle', class: 'pw7-tm'}, t));
+    }
+    tlSvg.appendChild(el('line', {x1: x0, y1: 152, x2: x0 + tw, y2: 152, class: 'pw7-ax'}));
+    for (let d = 0; d < H; d += 6) tlSvg.appendChild(el('path', {d: `M${x0 + d * upx - 4} ${rows.A - 6}h8l-4 6z`, class: 'pw7-ink'}));
+    r.arr.forEach(a => tlSvg.appendChild(el('path', {d: `M${x0 + a * upx - 4} ${rows.B - 6}h8l-4 6z`, class: 'pw7-ink'})));
+    r.segs.forEach(s => {
+      const y = rows[s.k], x = x0 + s.s * upx, w = Math.max(1, (Math.min(s.e, H) - s.s) * upx - 1.5);
+      const rc = s.lat ? el('rect', {x, y: y + 14, width: w, height: 6, rx: 2, class: 'pw7-lat'}) : el('rect', {x, y: y + 2, width: w, height: 18, rx: 3, class: s.k === 'idle' ? 'pw7-idle' : 'pw7-run'});
+      rc.appendChild(el('title', {}, (s.lat ? 'ready but waiting ' : s.k === 'idle' ? 'loop idle ' : 'task ' + s.k + ' runs ') + s.s + '–' + s.e));
+      tlSvg.appendChild(rc);
+    });
+    const mx = a => a.length ? Math.max(...a) : 0;
+    byId('pw7-tlM').innerHTML = `<span>worst delay of A after its tick: <b>${mx(r.lat.A)}</b> units</span><span>worst delay of B after a byte: <b>${mx(r.lat.B)}</b> units</span><span>C's longest stretch: <b>${chunk}</b> units</span>`;
+    byId('pw7-tlY').classList.toggle('on', chunk === 2); byId('pw7-tlN').classList.toggle('on', chunk !== 2);
+  };
+  byId('pw7-tlY').addEventListener('click', () => drawTl(2));
+  byId('pw7-tlN').addEventListener('click', () => drawTl(12));
+  drawTl(2);
+} catch (e) { console.error('pw7', e); } })();
+</script>
