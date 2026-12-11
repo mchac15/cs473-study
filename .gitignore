@@ -1,0 +1,6 @@
+# Personal question/pitfall log: local only, never committed
+recurring-questions/
+
+# Scratch output from rendering / text extraction
+*.tmp.pdf
+tmp/
