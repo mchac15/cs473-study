@@ -46,7 +46,8 @@
 
 ## Attempts
 ### Attempt 1, 2026-12-12 (multiple choice only; grade only Part A, per the student)
-- **Part A: 36 / 46 (78 %).**
+- **Part A: 37 / 46 (80 %)**, after the regrade below (first graded at 36).
+- **Regrade:** A19 accepted. The stem had no old/new values, and 0.7 ms is right for a 1→0-only change. Stem fixed to 0x0F → 0xF0 (v4).
 - Wrong (answer → key):
   - A05 b→a: endianness byte order
   - A16 b→d: memdist meaning

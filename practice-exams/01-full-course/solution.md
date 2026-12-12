@@ -27,7 +27,7 @@
 | A16 | d | memdist N: one SDRAM clock cycle = N CPU clock cycles (PW3 §2.3). |
 | A17 | b | A refresh has no CAS step (L5 refresh: "the CAS is not used"). |
 | A18 | c | L7 model: 7 cycles for the first 2 B, then 1 per beat. 32 B / 2 B = 16 beats: 7 + 15 = **22**. |
-| A19 | a | Erase the 4 KB sector (30 ms), then rewrite 16 pages × 0.7 ms = 11.2 ms: **≈ 41.2 ms**. 30.7 ms forgets that the rest of the sector was erased too (L5). |
+| A19 | a | The stem now says 0x0F → 0xF0, which sets 0-bits, so the sector must be erased (30 ms) and its 16 pages rewritten (16 × 0.7 = 11.2 ms): **≈ 41.2 ms**. 30.7 ms forgets that the rest of the sector was erased too. Rule: no erase needed when new & old == new, in which case ≈ 0.7 ms (L5). *v1 of the stem gave no values; the student's 0.7 ms was accepted.* |
 | A20 | d | OTPROM: fuses, can't be changed (L5: MAC address, encryption keys). |
 | A21 | a | Programs use Y = 0. Alignment error is vector 0x…28 (L6 table). |
 | A22 | b | l.xor sits in the delay slot of l.jal and executes before main's first instruction (L6 crt0, L1 delay slot). |

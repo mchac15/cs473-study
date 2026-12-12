@@ -202,7 +202,7 @@ vars += 5;</code></pre>What address does <code>vars</code> hold now?`,
  ["Restoring the charge into the cells","Selecting the word with the column address","Precharging the bit line to Vcc/2","Activating the word line with the row address"]],
 ["A18","L7 · line fill",`Use lecture 7's SDRAM model: the first 2 bytes of a miss take 7 cycles, every following 2-byte beat of the burst takes 1 cycle. How many cycles to fill a 32-byte line over the 16-bit SDRAM?`,
  ["23","112","22","16"]],
-["A19","L5 · flash",`A configuration byte lives in a 4 KB sector of an S25FL132K (sector erase 30 ms, programming 256 B pages in 700 µs). You change that one byte and must keep the rest of the sector. Minimum time?`,
+["A19","L5 · flash",`A configuration byte lives in a 4 KB sector of an S25FL132K (sector erase 30 ms, programming 256 B pages in 700 µs). You change it from 0x0F to 0xF0 and must keep the rest of the sector. Minimum time?`,
  ["≈ 41.2 ms","≈ 0.7 ms","≈ 30.7 ms","≈ 150 ms"]],
 ["A20","L5 · memories",`Where would you store a per-device encryption key that must never change after production?`,
  ["EEPROM","SPI flash","Battery-backed SSRAM","OTPROM"]],
@@ -467,7 +467,7 @@ A15:['c','c','On an I$ miss the fetch stage inserts l.nop instead of stalling (P
 A16:['d','b','<code>perf_memdist_set(N)</code> slows the SDRAM <b>clock</b>: one SDRAM clock cycle lasts N CPU cycles (0 = same frequency, 63 = one SDRAM cycle per 63 CPU cycles). A burst therefore costs about N times more for <i>every</i> SDRAM cycle (RAS, CAS, each beat), not a fixed N cycles added at the end (PW3 §2.3).'],
 A17:['b','b','A refresh rewrites a whole row without selecting a column: no CAS (L5).'],
 A18:['c','a','Use the model the question gives (lecture 7): 7 cycles for the first 2 bytes, then 1 per beat. 32 B / 2 B = 16 beats, so 7 + 15 = <b>22</b>. 23 is not wrong in general: it is what a <i>different</i> timing gives (for example RAS, CAS and the first data each a few cycles apart, then a precharge cycle). There is no universal line-fill number: always count with the model or waveform the question gives you.'],
-A19:['a','b','0.7 ms is only programming one page. Flash programming can only clear bits, so changing a byte means <b>erasing the whole 4 KB sector</b> (30 ms) and rewriting all 16 pages of 256 B (16 × 0.7 = 11.2 ms): ≈ 41.2 ms (L5 flash).'],
+A19:['a','b','<b>Accepted.</b> The original wording did not give the old and new values, and your answer is right when the change only clears bits (1 → 0): programming can clear bits in place, so ≈ 0.7 ms with no erase. The question now names the values: 0x0F → 0xF0 sets bits that are 0, which programming cannot do. That forces <b>erasing the whole 4 KB sector</b> (30 ms) and rewriting all 16 pages of 256 B (16 × 0.7 = 11.2 ms): ≈ 41.2 ms. Rule: an erase is needed only if new &amp; old ≠ new (L5 flash).',1],
 A20:['d','d','OTPROM uses fuses and cannot change: MAC addresses, keys, product id (L5).'],
 A21:['a','b','0x102 is ordinary SDRAM, so it is not a bus error: the access is a word load from an address whose bits 1..0 are not 00, which is an <b>alignment error</b>, vector 0x…28. Programs use Y = 0, so 0x00000028. Bus error (0x…08) is for time-outs and memory holes (L6 vector table, L2 alignment).'],
 A22:['b','b','l.xor sits in the delay slot of l.jal and executes before main (L6 crt0).'],
@@ -499,12 +499,12 @@ A46:['b','b','Check-then-act race: the read and the write of the flag must be on
 function applyGrade(){
   const ids = Object.keys(GRADE.items); let ok = 0; const misses = [];
   ids.forEach((id,i)=>{
-    const [key, got, why] = GRADE.items[id]; const right = key===got; if(right) ok++; else misses.push(i+1);
+    const [key, got, why, accepted] = GRADE.items[id]; const right = key===got || !!accepted; if(right) ok++; else misses.push(i+1);
     const q = document.getElementById('q-'+id); if(!q) return;
     q.classList.add(right?'right':'wrong');
     const num = q.querySelector('.num'); if(num) num.insertAdjacentHTML('beforeend',`<span class="mark">${right?'✓ 1/1':'✗ 0/1'}</span>`);
     const kl = document.querySelector(`label[for="${id}-${key}"]`); if(kl){ kl.classList.add('key'); kl.insertAdjacentHTML('beforeend','<span class="badge">correct answer</span>'); }
-    if(!right){ const gl = document.querySelector(`label[for="${id}-${got}"]`); if(gl){ gl.classList.add('miss'); gl.insertAdjacentHTML('beforeend','<span class="badge">your answer</span>'); } }
+    if(key!==got){ const gl = document.querySelector(`label[for="${id}-${got}"]`); if(gl){ gl.classList.add(accepted?'key':'miss'); gl.insertAdjacentHTML('beforeend',`<span class="badge">${accepted?'your answer · accepted':'your answer'}</span>`); } }
     const g = document.getElementById(id+'-'+got); if(g) g.checked = true;
     q.querySelector('.opts').insertAdjacentHTML('afterend',`<div class="why">${why}</div>`);
   });
