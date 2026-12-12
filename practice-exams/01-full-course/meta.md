@@ -45,4 +45,17 @@
   - Added C11 (custom float `myAdd` in C), C12 (inlining) and C13 (SPM vs cache), which the oracle found missing.
 
 ## Attempts
-(none yet)
+### Attempt 1, 2026-12-12 (multiple choice only; grade only Part A, per the student)
+- **Part A: 36 / 46 (78 %).**
+- Wrong (answer → key):
+  - A05 b→a: endianness byte order
+  - A16 b→d: memdist meaning
+  - A18 a→c: line fill with the stated L7 model
+  - A19 b→a: flash needs a sector erase
+  - A21 b→a: alignment vs bus-error vector
+  - A25 c→a: weak/strong symbols
+  - A26 d→c: valid bit forgotten in tag memory
+  - A30 b→d: struct padding to the member alignment
+  - A32 b→a: set index of a 1 KB stride
+  - A41 d→b: why SPM + DMA saves energy
+- Republished as v2 with per-question feedback (key, the student's choice, explanation with source).

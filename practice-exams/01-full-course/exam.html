@@ -99,6 +99,18 @@ table.prof td.n{text-align:right}
 .note{color:var(--mute);font-size:14px;margin:0}
 @media (max-width:560px){.q{grid-template-columns:minmax(0,1fr)}.q .num{display:flex;gap:10px;align-items:baseline}.cover .course{font-size:23px}}
 @media (prefers-reduced-motion:no-preference){.opt{transition:border-color .12s,background .12s}}
+/* graded feedback */
+.opt.key{border-color:var(--ok);background:var(--ok-soft)}
+.opt.miss{border-color:var(--mark);background:var(--mark-soft)}
+.opt .badge{grid-column:3;font-size:12px;font-weight:600;letter-spacing:.04em;text-transform:uppercase}
+.opt.key .badge{color:var(--ok)}.opt.miss .badge{color:var(--mark)}
+.why{margin-top:8px;padding:8px 12px;border-left:3px solid var(--ok);background:var(--code);font-size:15px;max-width:70ch}
+.q.wrong .why{border-left-color:var(--mark)}
+.q .mark{font-size:12px;font-weight:600;display:block;margin-top:2px}
+.q.right .mark{color:var(--ok)}.q.wrong .mark{color:var(--mark)}
+.scorecard{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:baseline;background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:12px 16px;margin-top:14px}
+.scorecard .big{font-family:var(--f-display);font-size:30px;font-variant-numeric:tabular-nums}
+.scorecard .miss-list{color:var(--mute);font-size:14px}
 </style>
 
 <div class="strip"><div class="wrap">
@@ -131,6 +143,7 @@ table.prof td.n{text-align:right}
 
 <section class="part" id="partA"><h2>Part A · Multiple choice (46 points)</h2>
 <p class="lead">One correct answer per question. The options are written to be equally plausible, so work each one out rather than picking the most detailed.</p>
+<div class="scorecard" id="scoreA" hidden></div>
 <div id="listA"></div></section>
 
 <section class="part" id="partB"><h2>Part B · Exam format (30 points)</h2>
@@ -434,5 +447,70 @@ async function setSubmitted(v){
   try{ await db.doc('attempt/current').set({submitted:v, at:new Date().toISOString(), answered:ALL.filter(id=>state[id]).length}); setLocked(v); setPill(v?'Submitted':'Reopened','ok'); }
   catch(e){ setPill('Could not submit: only the owner can','warn'); }
 }
+/* ---------- graded attempt 1 (multiple choice), 2026-12-12 ---------- */
+const GRADE = {date:'12.12.2026', items:{
+A01:['b','b','The compiler fills the delay slot after a branch with useful work, or with l.nop when it finds none (L1, delay slotting).'],
+A02:['b','b','Consistence: the newest value is in flight and arrives with time. Coherence: a newer copy sits elsewhere and stays there (L1).'],
+A03:['c','c','The fetch/memory bus conflict is solved by stalling part of the pipeline (L1, Von Neumann problem).'],
+A04:['d','d','A short is 2 bytes: 0xC0000002 + 5 · 2 = 0xC000000C (L2 pointer table).'],
+A05:['a','b','The or1300 is <b>big-endian</b>: the most significant byte goes to the lowest address. 0x1000 = 0A, 0x1001 = 0B, <b>0x1002 = 0C</b>, 0x1003 = 0D. You may have taken 0x1002 as the second byte, or counted from the low end. Only the peripherals are little-endian (L2).'],
+A06:['c','c','An int needs address bits 1..0 = 00; 0x26 ends in binary 10 (L2).'],
+A07:['a','a','In the L2 table r3, r11 and r13 are caller-saved; only r14 is callee-saved.'],
+A08:['d','d','Q4.28 × Q2.30 = Q6.58; to keep 28 fraction bits shift by 58 − 28 = 30 (L3).'],
+A09:['c','c','42.25 needs 6 magnitude bits plus the sign: m = 7, Q7.25 (L3).'],
+A10:['a','a','R = 0xF800, G = 111110 → 0x07C0 (green bit 0 stays 0), B = 0x001F: 0xFFDF (L3).'],
+A11:['d','d','Only the last digit differed, so one digit of the result is meaningful: loss of significance (L3).'],
+A12:['a','a','Programming only clears bits: 0xB6 AND 0x5D = 0x14 (L5 flash).'],
+A13:['d','d','1 / (0.6 + 0.4/4) = 1 / 0.7 ≈ 1.43× (L4, Amdahl).'],
+A14:['b','b','From 2 KiB on, the hot loop fits; 17.3 KiB is the whole binary, not the loop (L4).'],
+A15:['c','c','On an I$ miss the fetch stage inserts l.nop instead of stalling (PW3 §2.2).'],
+A16:['d','b','<code>perf_memdist_set(N)</code> slows the SDRAM <b>clock</b>: one SDRAM clock cycle lasts N CPU cycles (0 = same frequency, 63 = one SDRAM cycle per 63 CPU cycles). A burst therefore costs about N times more for <i>every</i> SDRAM cycle (RAS, CAS, each beat), not a fixed N cycles added at the end (PW3 §2.3).'],
+A17:['b','b','A refresh rewrites a whole row without selecting a column: no CAS (L5).'],
+A18:['c','a','Use the model the question gives (lecture 7): 7 cycles for the first 2 bytes, then 1 per beat. 32 B / 2 B = 16 beats, so 7 + 15 = <b>22</b>. The 23 comes from a different model (RAS/CAS/data/precharge counted separately); read which model the question states.'],
+A19:['a','b','0.7 ms is only programming one page. Flash programming can only clear bits, so changing a byte means <b>erasing the whole 4 KB sector</b> (30 ms) and rewriting all 16 pages of 256 B (16 × 0.7 = 11.2 ms): ≈ 41.2 ms (L5 flash).'],
+A20:['d','d','OTPROM uses fuses and cannot change: MAC addresses, keys, product id (L5).'],
+A21:['a','b','0x102 is ordinary SDRAM, so it is not a bus error: the access is a word load from an address whose bits 1..0 are not 00, which is an <b>alignment error</b>, vector 0x…28. Programs use Y = 0, so 0x00000028. Bus error (0x…08) is for time-outs and memory holes (L6 vector table, L2 alignment).'],
+A22:['b','b','l.xor sits in the delay slot of l.jal and executes before main (L6 crt0).'],
+A23:['d','d','An exception can strike anywhere, and the interrupted code made no call, so its caller-saved values were never saved (L6).'],
+A24:['c','c','For l.sys, EPCR is the next instruction: l.sys is at 0x264 and its low 16 bits hold the number (PW3 §2.5).'],
+A25:['a','c','Link order does not decide this. A <code>__weak</code> symbol is a default that any <b>strong</b> definition of the same name replaces at link time, with no duplicate-symbol error, wherever it is linked. The vector table holds the symbol, so it now points to your handler (PW3 §2.5, tasks 5–6).'],
+A26:['c','d','You left out the valid bit. 8 KB / 32 B = 256 lines; offset 5 bits, index 8 bits, tag 32 − 13 = 19 bits; each line stores tag <b>+ valid bit</b> = 20 bits (no dirty bit, since write-through). 256 × 20 = 5 120 bits = <b>640 B</b>. 608 B is 256 × 19 (L7 tag-memory method).'],
+A27:['b','b','Sets = 4096 / (32 · 4) = 32, so the set repeats every 32 × 32 B = 1 KB (L7).'],
+A28:['d','d','L7: on a miss the line is loaded as usual, then the write updates cache and memory.'],
+A29:['c','c','With LRU and 5 lines cycling through 4 ways, the evicted line is always the next one needed: 0 % (L7).'],
+A30:['d','b','The struct is padded only up to a multiple of its <b>largest member\'s alignment</b>, here uint32_t = 4 bytes: 4 + 5 = 9 → 12, not 16. Packed removes all padding: 9 (PW4 Q2).'],
+A31:['c','c','256 × 8 B = 2 KB = 64 lines, each missing once (PW4).'],
+A32:['a','b','The set index depends only on address bits 9..5 (32 sets of 32 B lines). Consecutive rows are 256 × 4 = 1024 B apart, a multiple of 32 × 32 B, so every <code>matrix[i][j]</code> with the same j has the <b>same set</b>: 1 set. The 4 is the number of ways in that set, which is why only 4 rows fit before thrashing (PW4 task 3).'],
+A33:['b','b','burst_size is value + 1 words: 15 → 16 words (L8).'],
+A34:['b','b','On-chip buses OR the outputs together instead of using tri-state (L8).'],
+A35:['b','b','The source address auto-increments and the destination stays the TX register (L8 DMA modes).'],
+A36:['a','a','50 MHz / 625 cycles = 80 kHz (L8 ISR latency and repetition rate).'],
+A37:['d','d','The VGA fetches each line in one 256-word burst; a CPU access arriving meanwhile waits (PW5).'],
+A38:['d','d','512 px × 2 B = 1024 B = 256 words; the size register counts words (PW6 §2.3).'],
+A39:['a','a','4 (first compute) + 99 × 4 (overlapped) + 4 (last DMA) = 404 (L9).'],
+A40:['c','c','A #define in main.c is visible only while compiling main.c (PW6 §2.1).'],
+A41:['b','d','Refresh has nothing to do with it. Writing the frame buffer through a write-back, write-allocate D$ means every write miss first <b>reads a 32 B line from SDRAM</b> that is then entirely overwritten, and later writes it back. Filling a line in the SPM and DMA-ing it out removes those useless reads: roughly half the bus and SDRAM traffic, so less energy (PW6 §2.3–2.4).'],
+A42:['c','c','Code must be relocatable and branch only relatively (L9).'],
+A43:['a','a','A cooperative switch is a call: save the callee-saved registers including r1 and r9 (L2 table, PW7).'],
+A44:['d','d','A stackful coroutine owns a stack, so it can yield from a nested call (PW7 Q1).'],
+A45:['b','b','One core interleaves the tasks: concurrent but not parallel (PW7 Q1).'],
+A46:['b','b','Check-then-act race: the read and the write of the flag must be one critical section (PW7).']
+}};
+function applyGrade(){
+  const ids = Object.keys(GRADE.items); let ok = 0; const misses = [];
+  ids.forEach((id,i)=>{
+    const [key, got, why] = GRADE.items[id]; const right = key===got; if(right) ok++; else misses.push(i+1);
+    const q = document.getElementById('q-'+id); if(!q) return;
+    q.classList.add(right?'right':'wrong');
+    const num = q.querySelector('.num'); if(num) num.insertAdjacentHTML('beforeend',`<span class="mark">${right?'✓ 1/1':'✗ 0/1'}</span>`);
+    const kl = document.querySelector(`label[for="${id}-${key}"]`); if(kl){ kl.classList.add('key'); kl.insertAdjacentHTML('beforeend','<span class="badge">correct answer</span>'); }
+    if(!right){ const gl = document.querySelector(`label[for="${id}-${got}"]`); if(gl){ gl.classList.add('miss'); gl.insertAdjacentHTML('beforeend','<span class="badge">your answer</span>'); } }
+    const g = document.getElementById(id+'-'+got); if(g) g.checked = true;
+    q.querySelector('.opts').insertAdjacentHTML('afterend',`<div class="why">${why}</div>`);
+  });
+  const sc = $('scoreA'); sc.hidden = false;
+  sc.innerHTML = `<span class="big">${ok} / ${ids.length}</span><span>Graded ${GRADE.date} · ${Math.round(ok/ids.length*100)} %</span><span class="miss-list">To review: ${misses.map(n=>`<a href="#q-${ids[n-1]}">${n}</a>`).join(' · ')}</span>`;
+}
 boot();
+applyGrade();
 </script>
