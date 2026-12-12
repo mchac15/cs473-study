@@ -4,3 +4,6 @@ recurring-questions/
 # Scratch output from rendering / text extraction
 *.tmp.pdf
 tmp/
+
+# Claude Code worktrees (never commit)
+.claude/worktrees/

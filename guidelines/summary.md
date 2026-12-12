@@ -9,7 +9,7 @@
 ## Scope
 
 The summary covers **all course content, except the exam**:
-- all 9 lectures and all PWs (PW2, 3, 4, 6, 7), including PW-only topics (coroutines /
+- all 9 lectures and all PWs (PW2–PW7), including PW-only topics (coroutines /
   multitasking);
 - worked examples built from lectures/PWs;
 - **no sample-exam content**: no solved sample exam, no exam questions, no exam
@@ -34,7 +34,7 @@ followed by a quick-reference and a self-check quiz. Each topic section should h
 
 ### PW sections
 
-Each practical has its own section (`#pw2`, `#pw3`, `#pw4`, `#pw6`, `#pw7`), placed right
+Each practical has its own section (`#pw2` … `#pw7`), placed right
 after its lecture chapter. Lecture chapters keep the lecture material and link to the PW
 section instead of repeating it. The sources of each section live in `summary/pw-sections/`:
 `pwN.html` (the fragment as merged) and `pwN.notes.md` (points of interest, sources,

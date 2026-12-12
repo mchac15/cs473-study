@@ -26,6 +26,15 @@ section of the summary if needed, and delete the question here.
 4. Task 3: what was the D$ configuration (size, ways), and is MATRIX_N = 256 with `int` elements?
 5. Q6: what did you see in the `datapoint_*.s` files (byte loads for packed ids, how much bigger the code was)?
 
+## PW5
+1. What latency values did you see with the VGA on, and with it off? The PW5 charts use example cycle counts until you give real ones.
+2. What "irq runtime" did you measure, and what IRQ/s did you derive? Were the prints still in the handler?
+3. Does crt0 start, stop or reset the runtime counter around the ISR?
+4. Did you have to clear PICSR, or was reading the PIO generator enough?
+5. Is dip-switch 1 bit 0, and does "pressed" mean switched to 1?
+6. Did you do §2.5 (zoom to centre), and with which step size?
+7. Did one SW2 press give one "button handler" line, or several from bounce?
+
 ## PW6
 1. Software version: is 527 M the single-buffer DMA run, the ping-pong run, or both? What was the ping-pong result for the software version?
 2. Which burst size did your ping-pong (5.17 M) run use: 256?

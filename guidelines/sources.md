@@ -29,6 +29,7 @@ the slides fix a convention, the slides win.
 | PW2 | The Mandelbrot set (float → fixed point) | L3 |
 | PW3 | Profiling and memory distance | L4, L5 |
 | PW4 | Caches | L7 |
+| PW5 | PIO, interrupts, and latencies | L8, L6 |
 | PW6 | DMA and compiler options | L8, L9 |
 | PW7 | Coroutines and multitasking | (no lecture: PW-only, in scope) |
 

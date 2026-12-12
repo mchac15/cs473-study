@@ -1,6 +1,6 @@
 # pw.md — practical works
 
-`pw/` contains only the handouts (PW2, PW3, PW4, PW6, PW7). There is **no code**
+`pw/` contains only the handouts (PW2–PW7). There is **no code**
 and no measurement data. The exam includes hands-on PW questions (reading code,
 interpreting measurements), so PWs matter.
 

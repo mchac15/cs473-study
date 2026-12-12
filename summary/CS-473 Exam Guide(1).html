@@ -134,7 +134,7 @@ label{font-size:15px;color:var(--mute)}
 </div>
 </header>
 <nav class="nav" aria-label="Chapters"><div class="scroll">
-<a href="#start">Start</a><a href="#ch1">1 Pipeline</a><a href="#ch2">2 Memory view</a><a href="#ch3">3 Number formats</a><a href="#pw2">PW2</a><a href="#ch4">4 Profiling</a><a href="#pw3">PW3</a><a href="#ch5">5 Memories</a><a href="#ch6">6 BIOS &amp; exceptions</a><a href="#ch7">7 Caches &amp; SPM</a><a href="#pw4">PW4</a><a href="#ch8">8 Bus, DMA, PIO, IRQ</a><a href="#ch9">9 Buffering</a><a href="#pw6">PW6</a><a href="#pw7">PW7</a><a href="#ch10">10 Two cores</a><a href="#sheet">Cheat sheet</a><a href="#quiz">Quiz</a>
+<a href="#start">Start</a><a href="#ch1">1 Pipeline</a><a href="#ch2">2 Memory view</a><a href="#ch3">3 Number formats</a><a href="#pw2">PW2</a><a href="#ch4">4 Profiling</a><a href="#pw3">PW3</a><a href="#ch5">5 Memories</a><a href="#ch6">6 BIOS &amp; exceptions</a><a href="#ch7">7 Caches &amp; SPM</a><a href="#pw4">PW4</a><a href="#ch8">8 Bus, DMA, PIO, IRQ</a><a href="#pw5">PW5</a><a href="#ch9">9 Buffering</a><a href="#pw6">PW6</a><a href="#pw7">PW7</a><a href="#ch10">10 Two cores</a><a href="#sheet">Cheat sheet</a><a href="#quiz">Quiz</a>
 </div></nav>
 
 <section class="band" id="start"><div class="wrap">
@@ -1383,7 +1383,7 @@ _endBios: l.j     _endBios      # main must never return: park here
 <div>
 <h3>The linker glue: .global, extern, __weak</h3>
 <p><code>.global _vectors</code> in crt0.s exports the label so other files can use it; <code>extern exception_handler_t _vectors[];</code> in exception.h declares it in C without reserving memory. Missing .global gives "undefined reference"; missing extern, the compiler doesn't know the name.</p>
-<p><code>__weak</code> (<code>__attribute__((weak))</code>) marks the default handlers in exception.c. If you define a normal (strong) function with the same name, the linker keeps yours, with no "multiple definition" error, and the <code>.word system_call_handler</code> entry in _vectors gets your address. That is how you override a handler without touching the support library, and why <code>external_interrupt_handler</code> printed "ping" until you wrote your own (ch. 8).</p>
+<p><code>__weak</code> (<code>__attribute__((weak))</code>) marks the default handlers in exception.c. If you define a normal (strong) function with the same name, the linker keeps yours, with no "multiple definition" error, and the <code>.word system_call_handler</code> entry in _vectors gets your address. That is how you override a handler without touching the support library, and why <code>external_interrupt_handler</code> printed "ping" until you wrote your own (<a href="#pw5">PW5</a>).</p>
 </div>
 <div>
 <h3>Decoding the syscall number</h3>
@@ -1856,7 +1856,7 @@ reset();
 } catch (e) { console.error('pw4', e); } })();
 </script>
 <section class="band ch" id="ch8"><div class="wrap">
-<span class="tag">Lecture 8 · PW5</span>
+<span class="tag">Lecture 8 · practicals in <a href="#pw5">PW5</a> and <a href="#pw6">PW6</a></span>
 <h2>8 · Bus, DMA, PIO and interrupts: talking to the outside</h2>
 <p class="lead">One shared bus, one master at a time. A DMA moves data so the CPU doesn't have to; a PIO connects pins; interrupts tell the CPU something happened so it doesn't have to keep asking. Each comes with a latency you can calculate.</p>
 
@@ -1875,11 +1875,8 @@ reset();
 <p class="small">50 signals, all active-high. Other topologies: <b>crossbar</b> (point-to-point, several master–slave pairs at once) and <b>ring</b> (streaming, network-on-chip). AMBA has all three; CoreConnect is a bus; Avalon a special crossbar; Wishbone allows all.</p>
 </div>
 <div>
-<h3>Why your interrupt latency varied (PW5)</h3>
-<p>The VGA controller is a master too: it fetches each screen line in one <b>uninterruptible burst of 512/2 = 256 words</b>. A CPU request that arrives during a burst waits until it ends.</p>
-<div class="bustl" id="busTl"></div>
-<p>So latency = fixed CPU work (vector jump, crt0 saving 30 registers, reading PICSR, reading the generator) + 0 to 256 bus cycles of waiting, depending on when you pressed. Comment out <code>vga[3] = …</code> and the latency becomes small and nearly constant.</p>
-<div class="one"><b>Max interrupt rate</b>= clock / cycles per interrupt (entry + handler + return + whatever the main program must do per event). With printf in the handler, printf dominates.</div>
+<h3>Interrupt latency and the VGA (PW5)</h3>
+<p>The VGA controller is a bus master too: it fetches each screen line in one uninterruptible 256-word burst, and a CPU access that arrives during a burst waits for it to end. That is why your measured interrupt latency varied from press to press. The to-scale timeline, the latency spread with the VGA on and off, and the maximum interrupt rate are in <a href="#pw5">PW5</a>.</p>
 </div>
 </div>
 
@@ -1977,6 +1974,303 @@ while (1) {
 .gres{font:14px "IBM Plex Mono",monospace}
 input[type=range]{min-height:auto;padding:0;width:12em;accent-color:var(--use)}
 </style>
+<style>
+#pw5 .pw5-chart{width:100%;max-width:560px;height:auto;display:block;margin:6px 0}
+#pw5 .pw5-chart text{font:12px "IBM Plex Sans",system-ui,sans-serif;fill:var(--ink)}
+#pw5 .pw5-chart .pw5-t{font-weight:600}
+#pw5 .pw5-chart .pw5-ax{fill:var(--mute);font-size:11px}
+#pw5 .pw5-chart .pw5-lb{fill:var(--mute);font-size:11.5px}
+#pw5 .pw5-grid{stroke:var(--line);stroke-width:1}
+#pw5 .pw5-axis{stroke:var(--mute);stroke-width:1}
+#pw5 .pw5-cpu{fill:var(--use)}
+#pw5 .pw5-bus{fill:var(--use-s);stroke:var(--use);stroke-width:1}
+#pw5 .pw5-wait{fill:var(--waste)}
+#pw5 .pw5-vga{fill:var(--mute);opacity:.55}
+#pw5 .pw5-irq{fill:none;stroke:var(--ink);stroke-width:2}
+#pw5 .pw5-mark{stroke:var(--waste);stroke-width:1.5;stroke-dasharray:4 3}
+#pw5 .pw5-bar{fill:var(--use)}
+#pw5 .pw5-bar.pw5-off{fill:var(--mute)}
+#pw5 .pw5-curve{fill:none;stroke:var(--use);stroke-width:2}
+#pw5 .pw5-sat{fill:none;stroke:var(--waste);stroke-width:2}
+#pw5 .pw5-mk{fill:var(--waste);stroke:var(--bg);stroke-width:2}
+#pw5 .pw5-poi{counter-reset:pw5p;list-style:none;padding:0;margin:10px 0 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(15em,1fr));gap:8px 18px}
+#pw5 .pw5-poi li{counter-increment:pw5p;border-top:1px solid var(--line);padding-top:6px;font-size:15px}
+#pw5 .pw5-poi li::before{content:counter(pw5p) " · ";color:var(--use);font-weight:700}
+#pw5 .pw5-path{counter-reset:pw5s;list-style:none;padding:0;margin:8px 0;display:grid;gap:4px}
+#pw5 .pw5-path li{counter-increment:pw5s;border:1px solid var(--line);border-radius:8px;padding:6px 10px;background:var(--bg);font-size:15px}
+#pw5 .pw5-path li::before{content:counter(pw5s) ". ";font-weight:700;color:var(--use)}
+#pw5 .pw5-path li.pw5-hw{border-left:4px solid var(--mute)}
+#pw5 .pw5-path li.pw5-sw{border-left:4px solid var(--use)}
+#pw5 .pw5-path li.pw5-cnt{border-left:4px solid var(--waste)}
+#pw5 .pw5-out{font:14px/1.55 "IBM Plex Mono",monospace;overflow-wrap:anywhere}
+#pw5 input[type=range]{width:100%;max-width:22em;min-height:auto;padding:0;accent-color:var(--use)}
+#pw5 .pw5-sw-cpu{background:var(--use)}
+#pw5 .pw5-sw-bus{background:var(--use-s);border-color:var(--use)}
+#pw5 .pw5-sw-wait{background:var(--waste)}
+#pw5 .pw5-sw-vga{background:var(--mute);opacity:.55}
+</style>
+<section class="band ch" id="pw5"><div class="wrap">
+<span class="tag">PW5 · Lecture 8 (with L6) · PIO, interrupts and latencies</span>
+<h2>PW5 · PIO, interrupts and latencies: from a button press to your handler</h2>
+<p class="lead">PW5 reads the board's buttons, dip switches and joystick in two ways. First the CPU polls the PIO in a loop. Then the PIO raises an interrupt and the CPU reacts only when something changes. Then you measure what an interrupt costs: the latency until the handler clears the IRQ, and the total CPU time per interrupt. The latency varies from press to press because the VGA controller shares the bus, and that is the main thing to be able to explain.</p>
+<ol class="pw5-poi">
+<li><b>Polling the PIO</b>: the register words, old/new state, read once, swap</li>
+<li><b>The interrupt path</b>: three enables (PIO mask, PICMR, SR.IEE) and the answer to the §2.3 question</li>
+<li><b>Clearing at the source</b>: why "ping" prints forever, and the dispatching handler</li>
+<li><b>What the latency counter measures</b>, and why it varies with the VGA on</li>
+<li><b>ISR cost and the maximum interrupt rate</b>: f / cycles per interrupt</li>
+<li><b>Using it all</b>: short handlers, a <code>redraw</code> flag, zooming on the centre</li>
+</ol>
+
+<h3>1 · Polling the PIO (PW5 §2.2)</h3>
+<div class="two">
+<div>
+<p>The switches controller is a <b>PI block</b> (input only) at <code>SWITCHES_BASE_ADDRESS</code> (0x50000080, from switches.pdf, see the register table in <a href="#ch8">ch. 8</a>). Word 0 holds the dip-switch state. Word 3 holds the joystick (bits 0–4) and the buttons SW1–SW5 (bits 5–9). A PIO normally has mode, output and input registers (L8 p.18). The input-only version keeps only the input side and the interrupt control (L8 p.19).</p>
+<p>The handout's hint is two variables per input: one for the old state, one for the current state. Print only when they differ (PW5 §2.2).</p>
+<pre><code>volatile uint32_t *switches = (uint32_t *) SWITCHES_BASE_ADDRESS;
+uint32_t oldDip = ~0u, oldJoy = ~0u, oldBtn = ~0u; /* force a 1st print */
+while (1) {
+  uint32_t dip = swap_u32(switches[0]);   /* each word read ONCE */
+  uint32_t w3  = swap_u32(switches[3]);
+  uint32_t joy = w3 &amp; 0x1F, btn = (w3 &gt;&gt; 5) &amp; 0x1F;
+  if (dip != oldDip) { printf("dip %x\n", dip); oldDip = dip; }
+  if (joy != oldJoy) { printf("joy %x\n", joy); oldJoy = joy; }
+  if (btn != oldBtn) { printf("btn %x\n", btn); oldBtn = btn; }
+}</code></pre>
+</div>
+<div>
+<div class="one"><b>Why polling is wasteful (L8 p.15, PW5 §2.3)</b>Almost every pass reads the same value again. Each read is a bus transaction that costs energy, and the CPU does no real work while it waits. Polling less often frees the CPU but means reacting late or missing a short event.</div>
+<div class="trap"><b>Swap, then shift</b>The device words come over the bus in the other byte order. Without <code>swap_u32</code> the first dip switch showed up as 0x01000000 in your run (see <a href="#ch2">ch. 2</a>). Swap the whole word first, then shift and mask.</div>
+<div class="trap"><b>volatile on the pointer</b>Without <code>volatile</code> the compiler may load <code>switches[3]</code> once, keep it in a register and turn the loop into "never changes". Device registers and variables shared with a handler (such as <code>redraw</code>) must be volatile (L2, <a href="#ch2">ch. 2</a>).</div>
+<p class="small">Bounce: one press of a button gave about 50 prints in your polling run. The contacts bounce, and the loop sees every flip. The controller scans its inputs at 1 kHz (switches.pdf, per ch. 8), so the loop sees each 1 ms snapshot.</p>
+</div>
+</div>
+
+<h3>2 · The interrupt path and its three enables (PW5 §2.3)</h3>
+<div class="two">
+<div>
+<p>An external interrupt reaches your C code only if three switches are on. If any one of them is off, nothing happens and no error is shown: the IRQ simply stays pending.</p>
+<ol class="pw5-path">
+<li class="pw5-hw"><b>PIO interrupt mask</b> (memory-mapped, so write it through <code>swap_u32</code>): word 4 = "pressed" mask for joystick + buttons, word 1 = "pressed" mask for the dips. SW2 is bit 6 (buttons start at bit 5).</li>
+<li class="pw5-hw"><b>PIC mask register PICMR</b> (SPR 0x4800): bit <i>n</i> lets IRQ line <i>n</i> through. Dips use line 2, joystick and buttons use line 3.</li>
+<li class="pw5-hw"><b>SR.IEE</b>, bit 2 of the supervision register SR (SPR 17): the global "interrupts enabled" bit (OpenRISC arch. manual §4.6 and ch. 14, as the handout asks).</li>
+</ol>
+<div class="one"><b>The answer to the §2.3 question</b>SR: set <b>IEE (bit 2)</b>. PICMR: set <b>bit 2</b> (dip switches) and <b>bit 3</b> (buttons and joystick), so PICMR |= 0xC. Then enable the source itself in the PIO mask.</div>
+<pre><code>(void) switches[7];                  /* read: clear stale generators */
+switches[4] = swap_u32(1u &lt;&lt; 6);     /* pressed IRQ for SW2         */
+switches[1] = swap_u32(1u &lt;&lt; 0);     /* dip-switch 1 goes to 1      */
+SPR_WRITE(0x4800, SPR_READ(0x4800) | 0xC); /* PICMR lines 2 + 3   */
+SPR_WRITE(17, SPR_READ(17) | 0x4);   /* SR.IEE, last                */</code></pre>
+<p class="small">Enable the source, then the PIC, then SR.IEE last, so that no half-configured IRQ fires (general knowledge, not from slides). SPRs are inside the CPU: no <code>swap_u32</code> on them. "Dip 1 = bit 0" and "pressed = switched to 1" are inferred from the register names in ch. 8.</p>
+</div>
+<div>
+<p>When all three are on, the hardware does the rest (L6 p.9–12, <a href="#ch6">ch. 6</a>):</p>
+<ol class="pw5-path">
+<li class="pw5-hw">The PIO sets its generator bit, IRQ line 3 goes high, and the <b>latency counter starts</b>.</li>
+<li class="pw5-hw">The CPU finishes the current instruction, saves PC to EPCR and SR to ESR, clears IEE, and jumps to vector <b>0x38</b>.</li>
+<li class="pw5-sw">crt0 saves r2–r31 on the stack (30 words) and calls the C handler for exception 0x38 via <code>_vectors</code>.</li>
+<li class="pw5-sw">Your <code>external_interrupt_handler()</code> reads PICSR (SPR 0x4802) to see which line fired, then calls <code>buttons_handler()</code>.</li>
+<li class="pw5-cnt">That handler reads word 4. The read returns the pressed bits <b>and clears the generator</b>: IRQ line 3 goes low and the <b>latency counter stops</b>.</li>
+<li class="pw5-sw">puts/printf, return, crt0 restores the registers, <code>l.rfe</code> puts SR back (IEE = 1 again).</li>
+</ol>
+<p class="small">Grey: hardware. Blue: software. Red: the step that ends the latency measurement ("between activating an IRQ and its deactivation", PW5 §2.4).</p>
+</div>
+</div>
+
+<h3>3 · Clearing at the source: why "ping" never stops (PW5 §2.3)</h3>
+<div class="two">
+<div>
+<p>The default handler in <code>exceptions.c</code> is declared <code>__weak</code> and only prints "ping". It never reads the generator, so IRQ line 3 stays high. As soon as <code>l.rfe</code> sets IEE again, the CPU takes the same interrupt again, forever. Your own (strong) definition in <code>main.c</code> replaces the weak one at link time, without editing exceptions.c (<a href="#ch6">ch. 6</a>, "global, extern, __weak").</p>
+<pre><code>void external_interrupt_handler() {
+  uint32_t picsr = SPR_READ(0x4802);      /* which line(s)? */
+  if (picsr &amp; (1u &lt;&lt; 3)) buttons_handler();
+  if (picsr &amp; (1u &lt;&lt; 2)) dipswitch_handler();
+}
+void buttons_handler() {
+  uint32_t p = swap_u32(switches[4]);     /* read = clear IRQ */
+  if (p &amp; 0x1F) joystick_handler(p &amp; 0x1F);
+  puts("button handler");
+  printf("latency %u\n", swap_u32(switches[6]));
+  redraw = 1;                             /* added in §2.4 */
+}</code></pre>
+<p class="small">The handout also asks for a <code>joystick_handler()</code>. Joystick and buttons share line 3 and word 4, so the buttons handler has to pass the joystick bits on (inferred from the register map). <code>switches</code> must be a file-scope variable for the handlers to see it (inferred).</p>
+</div>
+<div>
+<div class="trap"><b>Read the generator exactly once</b>Word 4 is read-and-clear. If you read it once to test and again to print, the second read returns 0 and you lose which button was pressed. Copy it to a local variable and use the copy.</div>
+<div class="trap"><b>Clear the cause, not just the symptom</b>Returning from the handler does not clear anything. Only reading the PIO's generator lowers the line. An IRQ that is never cleared turns into an endless loop of interrupts, and the main program never runs again.</div>
+<div class="trap"><b>Shared lines need a dispatch</b>One IRQ line can have several sources (buttons and joystick on line 3). The handler must find the source (PICSR, then the generator bits) and must not assume that it was SW2.</div>
+<details class="q"><summary>You press SW2 and nothing prints, not even "ping". Name the three suspects.</summary>The PIO mask (word 4 bit 6 not set, or written without swap_u32, so the device sees bit 30 instead), PICMR bit 3 not set, or SR.IEE still 0. If "ping" prints, all three are fine and the problem is that the generator is never read.</details>
+</div>
+</div>
+
+<h3>4 · What the latency counter measures, and why it varies (PW5 §2.4)</h3>
+<div class="two">
+<div>
+<p>The buttons PIO has a <b>latency counter</b> (word 6) that counts system cycles from the moment the IRQ goes high until it goes low again, that is, until your handler reads the generator (PW5 §2.4). So it covers L8's <b>interrupt latency</b> (IRQ → handler starts) plus the start of the handler up to that read (L8 p.16). It does <b>not</b> include the puts/printf that come after the read, nor the return.</p>
+<p><b>VGA on: the values vary a lot.</b> The VGA controller is a second bus master and fetches every screen line in one burst of nrOfPixelsPerLine/2 = 256 words (PW5 §1.2), which nobody can interrupt. The interrupt path needs the bus several times: instruction-cache misses for the vector, crt0 and the handler code, maybe data-cache misses for the stack, and always the uncached read of the PIO word itself. If one of these accesses arrives while a line burst is running, it waits until the burst ends. Where your press falls relative to the bursts is random, so the wait is anything from 0 to about 256 cycles.</p>
+<p><b>VGA off</b> (<code>vga[3] = …</code> commented out): the CPU is the only master, nothing ever waits for the bus, and the latency is small and almost constant.</p>
+<div class="one"><b>Latency = fixed path + bus waiting</b>fixed path = take the exception, crt0 saves 30 registers, dispatch, read PICSR, read the generator; bus waiting = 0 … ≈ 256 cycles per access that hits a VGA burst. The minimum is the fixed path; the spread comes from bus contention.</div>
+<p class="small">A second, smaller source of variation (general knowledge, inferred for PW5): whether the vector, crt0 and handler code are still in the I$. After a long <code>drawFractal</code> they may have been evicted, so the first press can cost a few more misses than a quick second press.</p>
+</div>
+<div>
+<div class="panel">
+<b>Run it: press SW2 at a different moment</b>
+<div class="legend"><span><i class="pw5-sw-cpu"></i>CPU work</span><span><i class="pw5-sw-bus"></i>CPU bus access</span><span><i class="pw5-sw-wait"></i>waiting for the bus</span><span><i class="pw5-sw-vga"></i>VGA line burst</span></div>
+<div id="pw5-tl"></div>
+<div class="row"><label for="pw5-ph">Press time within a line period</label><input type="range" id="pw5-ph" min="0" max="1929" value="120"></div>
+<div class="row"><button class="btn on" type="button" id="pw5-vga">VGA on</button><span class="small" id="pw5-tlv"></span></div>
+<p class="small">Toy model, to scale for its own example numbers (not your measurements): fixed path 98 cycles with three bus accesses (two I$ misses of 12 cycles, one 4-cycle device read); one 256-word VGA burst of about 262 bus cycles per screen line; an example line period of 1 930 cycles.</p>
+</div>
+</div>
+</div>
+
+<h3>Same model, 1 930 presses: the shape of the variation</h3>
+<div class="two">
+<div>
+<div id="pw5-hist"></div>
+</div>
+<div>
+<p>One press per cycle of the line period, so every possible timing appears once. With the VGA off, every press gives the same latency. With the VGA on, most presses still fall between bursts and give the minimum. The rest are spread evenly up to the minimum plus one full burst, so a few presses take up to about four times longer (in this toy model).</p>
+<p>How to answer the handout's "How can you explain the differences?": the latency counter measures cycles, and on a <b>shared bus</b> the CPU's accesses have to wait for another master. The VGA's long uninterruptible bursts put a random wait of up to about 256 cycles into the interrupt path. Without the VGA, only the fixed path is left.</p>
+<details class="q"><summary>Why does the latency vary even though the handler code is always the same?</summary>Because the counter runs while the handler path waits for the bus. The amount of waiting depends on where the press falls in the VGA's line-burst schedule, which is random from the CPU's point of view. The instructions are the same; the cycles are not.</details>
+<details class="q"><summary>Would a bigger I$ remove the variation completely?</summary>No. Even with all code in the cache, the handler must read the PIO generator over the bus (a device register is not cached), and that read can still land in a VGA burst. It would only remove the misses, so fewer accesses can be hit.</details>
+</div>
+</div>
+
+<h3>5 · How long the CPU is busy per interrupt, and the maximum rate (PW5 §2.4)</h3>
+<div class="two">
+<div>
+<p>The latency counter stops when the IRQ is cleared. The handout's second measurement asks for the whole cost: how long the CPU is busy handling the interrupt. That is L8's <b>ISR latency</b>: take the exception, run the routine, return (L8 p.16). The handler sets <code>redraw = 1</code>, and the main loop prints <code>PERF_COUNTER_RUNTIME</code> as "irq runtime" before it redraws.</p>
+<p>That number is the cost of one interrupt only because the support code starts the runtime counter when an exception is taken: crt0 does this right after making room on the stack (see the crt0 walk-through in <a href="#ch6">ch. 6</a>). Where it stops the counter is not in the handout (inferred; see the notes).</p>
+<div class="one"><b>Maximum interrupt rate</b>max IRQ/s = f<sub>CPU</sub> / C, with C = cycles per interrupt (entry + handler + return). CPU load at rate r = r · C / f<sub>CPU</sub>. At 100 % the main program gets nothing, and interrupts that arrive during the handler are delayed or merged (L8 p.16).</div>
+<div class="trap"><b>The printf is the interrupt</b>The handler you measure contains <code>puts</code> and a <code>printf</code> of the latency. Formatting a number and sending characters to the RS232 UART costs far more than the crt0 path (inferred: the handout's runtime includes them). Your "theory" rate is therefore a printf rate. Remove the prints and the same formula gives a much higher number.</div>
+<div class="trap"><b>"In theory" ignores the main loop</b>Each press here also triggers a full <code>drawFractal</code> in main. In practice the useful rate is set by the redraw, not by the ISR. The formula counts the ISR only.</div>
+</div>
+<div>
+<div class="panel">
+<b>Run it: CPU load against interrupt rate</b>
+<div id="pw5-load"></div>
+<div class="row"><label for="pw5-c">Cycles per interrupt C</label><input type="range" id="pw5-c" min="2" max="6" step="0.05" value="4"></div>
+<div class="row"><label for="pw5-r">Interrupt rate</label><input type="range" id="pw5-r" min="0" max="6" step="0.05" value="2"></div>
+<div class="pw5-out" id="pw5-lo"></div>
+<p class="small">f<sub>CPU</sub> = 59.4 MHz (your PW2 clock, <a href="#ch3">ch. 3</a>). Log scale on both sliders and on the x axis. Put your own "irq runtime" value in C. The default C is an example, not a measurement.</p>
+</div>
+<details class="q"><summary>Your handler takes 20 000 cycles. How many interrupts per second can the CPU take, and what is the load at 1 000 IRQ/s?</summary>59.4·10⁶ / 20 000 ≈ 2 970 IRQ/s. At 1 000 IRQ/s the load is 1 000 · 20 000 / 59.4·10⁶ ≈ 34 %, so the main program keeps about 66 % of the CPU.</details>
+<details class="q"><summary>The latency counter says 150 cycles but "irq runtime" says tens of thousands. Contradiction?</summary>No. They measure different things. The latency counter stops when the handler reads the generator, near the start of the handler. The runtime covers the whole ISR, including puts, printf and the return.</details>
+</div>
+</div>
+
+<h3>6 · Using it all: a navigable Mandelbrot (PW5 §2.5, optional)</h3>
+<div class="two">
+<div>
+<p>Joystick left/right subtract or add a step to <code>cxOff</code>, up/down do the same with <code>cyOff</code>; SW5 halves <code>delta</code> (zoom in), SW4 doubles it (zoom out). Since <code>delta</code> is the size of one pixel, a step of 5·delta or 10·delta moves the view by 5 or 10 pixels (PW5 §2.5).</p>
+<p><b>Keep the handler short.</b> The handlers only update the three globals and set <code>redraw = 1</code>; <code>drawFractal</code> runs in the main loop. A redraw inside the handler would keep interrupts off (IEE = 0) for the whole frame, and every press during it would be delayed or merged into one.</p>
+<div class="trap"><b>Shared variables</b><code>redraw</code>, <code>delta</code>, <code>cxOff</code>, <code>cyOff</code> are written in the handler and read in main: declare them <code>volatile</code>. Otherwise main may never see the change.</div>
+</div>
+<div>
+<p><b>Zooming into the centre.</b> The top-left corner is (CX_0 + cxOff, CY_0 + cyOff), and the view is W = 512 pixels wide, so the centre is at the corner + 256·delta. To keep the centre fixed when delta changes from δ to δ′:</p>
+<pre><code>cxOff += 256 * (delta_old - delta_new);   /* same for cyOff */
+/* zoom in  (δ' = δ/2): cxOff += 128·δ */
+/* zoom out (δ' = 2δ):  cxOff -= 256·δ */</code></pre>
+<p class="small">Derived from the hint "with a simple calculation it is possible to zoom into the center" (PW5 §2.5), with a 512-pixel line as in the rest of the course. The handout calls cxOff and cyOff positive numbers: zooming out near the origin can push them below 0, so clamp them.</p>
+<details class="q"><summary>Why does zooming in without the correction drift to the top-left?</summary>Halving delta halves the width of the view but keeps the top-left corner where it was, so the new view is the top-left quarter of the old one. Moving the corner by 128·δ in x and y puts the old centre back in the middle.</details>
+</div>
+</div>
+</div></section>
+<script>
+(() => { try {
+  const $ = id => document.getElementById(id);
+  /* ---------- toy model of the interrupt path ---------- */
+  const P = 1930, B = 262;                 /* example line period, burst length (bus cycles) */
+  const PATH = [
+    ['c', 6, 'take exception, jump to 0x38'],
+    ['b', 12, 'I$ miss: vector + crt0'],
+    ['c', 34, 'crt0 saves r2–r31'],
+    ['b', 12, 'I$ miss: handler code'],
+    ['c', 30, 'dispatch, read PICSR'],
+    ['b', 4, 'read word 4 (clears IRQ)']];
+  const FIX = PATH.reduce((s, p) => s + p[1], 0);
+  const inBurst = t => { const m = ((t % P) + P) % P; return m < B ? B - m : 0; };
+  const sim = (t0, vga) => {
+    let t = t0; const seg = [];
+    PATH.forEach(([k, d, lab]) => {
+      if (k === 'b' && vga) { const w = inBurst(t); if (w) { seg.push(['w', t, t + w, 'wait for VGA burst']); t += w; } }
+      seg.push([k, t, t + d, lab]); t += d;
+    });
+    return {seg, lat: t - t0};
+  };
+  const W0 = 92, W1 = 392, SPAN = 460;
+  const tlRender = () => {
+    const ph = +$('pw5-ph').value, vga = $('pw5-vga').classList.contains('on');
+    const t0 = ph, a = t0 - 40, x = t => W0 + (t - a) / SPAN * (W1 - W0);
+    const r = sim(t0, vga);
+    let g = '';
+    for (let k = 0; k <= 4; k++) { const tx = x(t0 + k * 100); g += `<line class="pw5-grid" x1="${tx.toFixed(1)}" y1="14" x2="${tx.toFixed(1)}" y2="118"/><text class="pw5-ax" x="${tx.toFixed(1)}" y="132" text-anchor="middle">+${k * 100}</text>`; }
+    let v = '';
+    if (vga) for (let k = Math.floor(a / P) - 1; k * P < a + SPAN; k++) {
+      const s = Math.max(k * P, a), e = Math.min(k * P + B, a + SPAN);
+      if (e > s) v += `<rect class="pw5-vga" x="${x(s).toFixed(1)}" y="52" width="${(x(e) - x(s)).toFixed(1)}" height="22" rx="3"><title>VGA line burst, 256 words</title></rect>`;
+    }
+    const cls = {c: 'pw5-cpu', b: 'pw5-bus', w: 'pw5-wait'};
+    const cs = r.seg.map(([k, s, e, lab]) => `<rect class="${cls[k]}" x="${x(s).toFixed(1)}" y="88" width="${Math.max(1, x(e) - x(s) - 1).toFixed(1)}" height="22" rx="3"><title>${lab}: ${e - s} cycles</title></rect>`).join('');
+    const tE = t0 + r.lat, xe = Math.min(x(tE), W1);
+    const irq = `<path class="pw5-irq" d="M${W0},38 H${x(t0).toFixed(1)} V20 H${xe.toFixed(1)} ${tE <= a + SPAN ? 'V38 H' + W1 : ''}"/>`;
+    $('pw5-tl').innerHTML = `<svg class="pw5-chart" viewBox="0 0 400 150" role="img" aria-label="Timeline of one interrupt: IRQ line, VGA bursts and the CPU's interrupt path, with waiting shown in red">
+      ${g}<text class="pw5-lb" x="0" y="34">IRQ line 3</text><text class="pw5-lb" x="0" y="67">bus: VGA</text><text class="pw5-lb" x="0" y="103">CPU path</text>
+      ${irq}${v}${cs}
+      <line class="pw5-mark" x1="${x(t0).toFixed(1)}" y1="14" x2="${x(t0).toFixed(1)}" y2="118"/>
+      <text class="pw5-ax" x="${(W0 + W1) / 2}" y="146" text-anchor="middle">cycles after the IRQ goes high</text></svg>`;
+    const wait = r.lat - FIX;
+    $('pw5-tlv').innerHTML = `latency counter = <b>${r.lat}</b> cycles` + (wait ? ` (<span class="w">${wait} waiting</span> + ${FIX} fixed)` : ` (fixed path only)`);
+  };
+  $('pw5-ph').addEventListener('input', tlRender);
+  $('pw5-vga').addEventListener('click', e => { const b = e.currentTarget; b.classList.toggle('on'); b.textContent = b.classList.contains('on') ? 'VGA on' : 'VGA off'; tlRender(); });
+  tlRender();
+
+  /* ---------- histogram over all press times ---------- */
+  const BW = 20, LO = 80, HI = 400, NB = (HI - LO) / BW;
+  const hist = vga => { const h = new Array(NB).fill(0); for (let t = 0; t < P; t++) { const l = sim(t, vga).lat; h[Math.min(NB - 1, Math.floor((l - LO) / BW))]++; } return h; };
+  const hOn = hist(true), hOff = hist(false);
+  const X0 = 44, X1 = 392, bx = l => X0 + (l - LO) / (HI - LO) * (X1 - X0);
+  const panel = (h, y0, title, off) => {
+    const H = 64, yb = y0 + H; let s = `<text class="pw5-t" x="${X0}" y="${y0 - 10}">${title}</text>`;
+    [0, 50, 100].forEach(p => { const y = yb - p / 100 * H; s += `<line class="pw5-grid" x1="${X0}" y1="${y}" x2="${X1}" y2="${y}"/><text class="pw5-ax" x="${X0 - 4}" y="${y + 4}" text-anchor="end">${p}%</text>`; });
+    h.forEach((n, i) => { if (!n) return; const p = n / P * 100, hh = Math.max(1.5, p / 100 * H);
+      s += `<rect class="pw5-bar${off ? ' pw5-off' : ''}" x="${(bx(LO + i * BW) + 1).toFixed(1)}" y="${(yb - hh).toFixed(1)}" width="${(bx(LO + BW) - bx(LO) - 2).toFixed(1)}" height="${hh.toFixed(1)}" rx="2"><title>${LO + i * BW}–${LO + (i + 1) * BW - 1} cycles: ${p.toFixed(1)} % of presses</title></rect>`;
+      if (p > 20) s += `<text class="pw5-ax" x="${(bx(LO + i * BW) + bx(LO + BW) - bx(LO) + 4).toFixed(1)}" y="${(yb - hh + 10).toFixed(1)}">${p.toFixed(0)} %</text>`; });
+    return s + `<line class="pw5-axis" x1="${X0}" y1="${yb}" x2="${X1}" y2="${yb}"/>`;
+  };
+  let ax = ''; for (let l = 100; l <= HI; l += 50) ax += `<text class="pw5-ax" x="${bx(l).toFixed(1)}" y="222" text-anchor="${l === HI ? 'end' : 'middle'}">${l}</text>`;
+  const sp = hOn.reduce((m, n, i) => n ? i : m, 0);
+  $('pw5-hist').innerHTML = `<svg class="pw5-chart" viewBox="0 0 400 240" role="img" aria-label="Histogram of latency over all press times. VGA off: every press at the same latency. VGA on: most presses at the minimum, the rest spread up to one burst longer.">
+    ${panel(hOff, 30, 'VGA off: share of presses per latency', true)}${panel(hOn, 132, 'VGA on', false)}${ax}
+    <text class="pw5-ax" x="${(X0 + X1) / 2}" y="237" text-anchor="middle">latency counter (cycles, 20-cycle bins), toy model</text></svg>
+    <p class="small">Toy model: minimum ${FIX} cycles, maximum about ${LO + (sp + 1) * BW} with the VGA on. ${(hOn[Math.floor((FIX - LO) / BW)] / P * 100).toFixed(0)} % of presses see no burst at all. Hover a bar for its share.</p>`;
+
+  /* ---------- CPU load vs interrupt rate ---------- */
+  const F = 59.4e6, R0 = 0, R1 = 6, LX0 = 44, LX1 = 388, LY0 = 160, LY1 = 14;
+  const lx = l => LX0 + (l - R0) / (R1 - R0) * (LX1 - LX0), ly = p => LY0 - p / 100 * (LY0 - LY1);
+  const fmt = v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + ' M' : v >= 1e3 ? (v / 1e3).toFixed(v >= 1e4 ? 0 : 1) + ' k' : v.toFixed(0);
+  const loadRender = () => {
+    const C = Math.pow(10, +$('pw5-c').value), lr = +$('pw5-r').value, r = Math.pow(10, lr), lmax = Math.log10(F / C);
+    let g = '';
+    for (let l = R0; l <= R1; l++) g += `<line class="pw5-grid" x1="${lx(l)}" y1="${LY1}" x2="${lx(l)}" y2="${LY0}"/><text class="pw5-ax" x="${lx(l)}" y="${LY0 + 14}" text-anchor="${l === R1 ? 'end' : 'middle'}">${['1', '10', '100', '1 k', '10 k', '100 k', '1 M'][l]}</text>`;
+    [0, 25, 50, 75, 100].forEach(p => g += `<line class="pw5-grid" x1="${LX0}" y1="${ly(p)}" x2="${LX1}" y2="${ly(p)}"/><text class="pw5-ax" x="${LX0 - 4}" y="${ly(p) + 4}" text-anchor="end">${p}%</text>`);
+    let d = '';
+    for (let l = R0; l <= Math.min(R1, lmax) + 1e-9; l += 0.02) d += (d ? 'L' : 'M') + lx(l).toFixed(1) + ',' + ly(Math.min(100, Math.pow(10, l) * C / F * 100)).toFixed(1);
+    const sat = lmax < R1 ? `<path class="pw5-sat" d="M${lx(Math.max(R0, lmax)).toFixed(1)},${ly(100)} H${LX1}"/><line class="pw5-mark" x1="${lx(Math.max(R0, lmax)).toFixed(1)}" y1="${LY1}" x2="${lx(Math.max(R0, lmax)).toFixed(1)}" y2="${LY0}"/>` : '';
+    const load = Math.min(100, r * C / F * 100);
+    $('pw5-load').innerHTML = `<svg class="pw5-chart" viewBox="0 0 400 196" role="img" aria-label="CPU load against interrupt rate on a log axis; the load reaches 100 percent at f divided by C">
+      ${g}<line class="pw5-axis" x1="${LX0}" y1="${LY0}" x2="${LX1}" y2="${LY0}"/><path class="pw5-curve" d="${d}"/>${sat}
+      <circle class="pw5-mk" cx="${lx(lr).toFixed(1)}" cy="${ly(load).toFixed(1)}" r="6"><title>${fmt(r)} IRQ/s: ${load.toFixed(1)} % load</title></circle>
+      <text class="pw5-ax" x="${(LX0 + LX1) / 2}" y="192" text-anchor="middle">interrupts per second (log scale)</text></svg>`;
+    $('pw5-lo').innerHTML = `C = ${fmt(C)} cycles · max = f/C = <b>${fmt(F / C)} IRQ/s</b><br>at ${fmt(r)} IRQ/s: load <b class="${load >= 100 ? 'w' : 'u'}">${load >= 100 ? '100 % (saturated: IRQs pile up)' : load.toFixed(1) + ' %'}</b>` + (load < 100 ? `, ${fmt((1 - load / 100) * F)} cycles/s left for main` : '');
+  };
+  $('pw5-c').addEventListener('input', loadRender);
+  $('pw5-r').addEventListener('input', loadRender);
+  loadRender();
+} catch (e) { console.error('pw5', e); } })();
+</script>
 <section class="band ch" id="ch9"><div class="wrap">
 <span class="tag">Lecture 9 · practical in <a href="#pw6">PW6</a></span>
 <h2>9 · Buffering: compute while the data travels</h2>
@@ -3311,13 +3605,7 @@ const bars = (el, data, unit, max) => {
   load('A');
 }
 
-/* ---------- ch8 bus timeline, IRQ gates, ISR table ---------- */
-{
-  const T = 1800, lane = (items) => `<div class="tr">${items.map(i => `<span style="left:${i[0] / T * 100}%;width:${(i[1] - i[0]) / T * 100}%;background:${i[3]}">${i[2]}</span>`).join('')}</div>`;
-  const vga = [[0, 256, 'VGA burst 256 w', '#6b7f93'], [700, 956, 'VGA burst', '#6b7f93'], [1400, 1656, 'VGA burst', '#6b7f93']];
-  const cpu = [[100, 256, 'wait 156', 'var(--waste)'], [256, 300, 'IRQ', 'var(--use)'], [500, 544, 'IRQ', 'var(--use)'], [1450, 1656, 'wait 206', 'var(--waste)'], [1656, 1700, 'IRQ', 'var(--use)']];
-  $('busTl').innerHTML = `<span>VGA</span>${lane(vga)}<span>CPU</span>${lane(cpu)}<span></span><span class="small">schematic, bus cycles: three button presses land at different moments of the VGA's line bursts</span>`;
-}
+/* ---------- ch8 IRQ gates, ISR table ---------- */
 {
   const st = {pio: true, pic: true, iee: false, own: true, pressed: false};
   const draw = () => {

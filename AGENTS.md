@@ -12,7 +12,7 @@ part of the repo you are about to touch. **No guideline read → no edit.**
 | Path | What it is | Guideline (read before touching) |
 |---|---|---|
 | `lectures/` | Lecture slides (PDF, days 1–9). Primary source of truth. Read-only. | `guidelines/sources.md` |
-| `pw/` | Practical-work handouts (PDF, PW2/3/4/6/7). No code. Read-only. | `guidelines/pw.md` |
+| `pw/` | Practical-work handouts (PDF, PW2–PW7). No code. Read-only. | `guidelines/pw.md` |
 | `sample-exams/` | The real past exam. **Main agents never open it.** | `guidelines/sample-exams.md` (STRICT) |
 | `summary/` | Whole-course summary, published as an Artifact. | `guidelines/summary.md` |
 | `cheat-sheet/` | The 4-page exam cheat sheet. | `guidelines/cheatsheets.md` |
