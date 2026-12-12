@@ -352,6 +352,7 @@ _end:   l.j     _end         # never return
 <tr><td>…20</td><td>tick timer (scheduler)</td><td>…50</td><td>range (overflow)</td></tr>
 <tr><td>…28</td><td>alignment</td><td>…58</td><td><b>system call</b> (l.sys)</td></tr>
 <tr><td>F000_0070</td><td>reset (fixed HW)</td><td>…60 / 68</td><td>trap (l.trap) / breakpoint</td></tr></table>
+<div class="new"><span class="t">Which one fires?</span> valid memory but <b>misaligned</b> (int: bits 1..0 ≠ 00 · short: bit 0 ≠ 0) → <b>alignment …28</b> · <b>unmapped address / time-out</b> (memory hole) → <b>bus error …08</b> · unknown opcode → illegal …30 · device IRQ → …38 · <code>l.sys</code> → …58 (EPCR = next instr) · <code>l.trap</code> → …60. Program ⇒ 0x0000_00xx, BIOS ⇒ 0xF000_00xx. Ex: <code>l.lwz</code> at 0x102 → <b>0x0000_0028</b>.</div>
 <p>Each vector 8 B (<code>l.j _exception_handler; l.nop</code>) ⇒ nr = offset/8. <b>Synchronous</b> = caused by an instruction (alignment, illegal, syscall, trap, range, bus error) · <b>asynchronous</b> = external (tick timer, external IRQ). Run in supervisor mode; no <code>__attribute__((interrupt))</code> here ⇒ asm wrapper in crt0.</p>
 <table><tr><th></th><th>Function call</th><th>Exception</th></tr>
 <tr><td>enter</td><td>l.jal, return addr in r9</td><td>HW: <b>PC→EPCR, SR→ESR</b> (+fault addr→EEAR), jump to vector, SM=1, IEE/TEE=0 (no nesting)</td></tr>

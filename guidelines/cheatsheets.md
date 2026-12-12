@@ -5,11 +5,13 @@
 - `cheat-sheet/cheatsheet.html`: **editable source** (the thing you edit).
 - `cheat-sheet/CS-473 Final Cheatsheet.pdf`: rendered output (the thing printed for the exam).
 
-The current PDF was produced from HTML by headless Chrome, but the HTML source is not
-in the repo yet. **The first agent that has to modify the cheat sheet** recreates
-`cheat-sheet/cheatsheet.html` faithfully from the PDF (same sections, same content,
-dense multi-column print CSS). It checks that it renders to ≤ 4 pages, commits it
-("cheat-sheet: add editable source"), and only then makes changes.
+`cheatsheet.html` exists since 2026-12-12. Each `<section class="page">` is exactly one A4
+sheet with 3 columns of fixed height. Overflow doesn't add a page: it spills into a hidden
+4th column. So after every edit, open the HTML in a browser (an overflowing page gets a red
+outline, and the title reads `CHECK … over=none` when everything fits) **and** check the
+page count of the printed PDF. Fonts: Liberation Sans Narrow / Nimbus Sans Narrow and
+Liberation Mono. Pages marked `.dense` use 6.8 pt. Don't go smaller than that. Cut content
+instead. Mark newly added content with `<div class="new">` until the student has seen it.
 
 Render and check:
 ```
