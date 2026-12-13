@@ -511,6 +511,50 @@ function applyGrade(){
   const sc = $('scoreA'); sc.hidden = false;
   sc.innerHTML = `<span class="big">${ok} / ${ids.length}</span><span>Graded ${GRADE.date} · ${Math.round(ok/ids.length*100)} %</span><span class="miss-list">To review: ${misses.map(n=>`<a href="#q-${ids[n-1]}">${n}</a>`).join(' · ')}</span>`;
 }
+/* ---------- graded attempt 1 (open parts), 2026-12-13 ---------- */
+const OPEN = {
+B1a:[1,1,'Correct: 0xCDAB0000, bytes reversed between the big-endian CPU and the little-endian peripheral.'],
+B1b:[1,2,'Definition right: in flight, resolves with time. <b>But consistence does exist on one CPU</b>: it is about time, not parallelism. Example: a store still in the pipeline (E→M) or travelling on the bus while a later instruction or the CPU polling a status register reads the old value. Your forwarding example is the lecture\'s <i>coherence</i> example (L1).'],
+B1c:[2,2,'Correct: write-back keeps the new pixels dirty in the D$, so the DMA reads stale SDRAM. Fixes: uncached region or write-through; also <code>dcache_flush()</code> before starting the DMA (the usual fix).'],
+B1d:[2,2,'Both scenarios valid: simultaneous I$ and D$ miss, and a miss while the DMA holds the bus.'],
+B2a:[0.5,2,'Off by one integer bit in both. m counts the sign bit: |x| &lt; 2 needs 1 integer bit + sign = <b>Q2.30</b> (range [−2, 2)). w must hold +1.0, which Q1.31 cannot, so also <b>Q2.30</b>. Q3.29 is the 2023 answer for |x| ≤ 4; don\'t copy it. Half a point for the +1.0 reasoning.'],
+B2b:[1,2,'Consistent with your (a): Q6.58 and a shift of 30. But |y<sub>r</sub>| &lt; 4 needs 2 integer bits + sign = Q3.29, not Q4.28 (the correct chain is Q2.30×Q2.30 = Q4.60, &gt;&gt;31 → Q3.29). Subtract first: say <i>why</i>. Shifting each product truncates twice and drops the low bits of both; one shift of the exact difference truncates once.'],
+B2c:[0.5,3,'Three bugs. (1) <code>(uint64_t)(xr*wr)</code> multiplies in <b>32 bits</b> before the cast: the overflow you had to avoid. Cast an operand: <code>(int64_t)xr * wr</code>. (2) The values are signed: with <code>uint64_t</code> the &gt;&gt; is logical and negative results break. Use <code>int64_t</code>. (3) No rounding: add <code>1LL&lt;&lt;30</code> before <code>&gt;&gt;31</code>. Missing “)”. Half a point for subtract-then-shift.'],
+B3a:[1,1,'Correct: 61.2 %, measured against the runtime counter, not the sum of the functions.'],
+B3b:[1.5,2,'Speed-up 1.89× is right, including the draw_screen side effect. The question also asked for the new run time: <b>530 000 cycles</b>. Write it.'],
+B3c:[1,2,'Bus contention from the DMA: good. A data dependency does not add cycles <i>inside</i> draw_screen: the statement says the CPU already waits for the accelerator before going on. Other valid reasons: SDRAM row conflicts with the DMA (extra activate/precharge), or the driver and buffers evicting draw_screen\'s lines from the caches.'],
+B4a:[0.5,3,'34 cycles. Only three things cost extra: (1) the PIO load <code>l.lwz r4,16(r3)</code> at 0x214 costs 12 instead of 1 (l.movhi/l.ori only build the address; they are ordinary 1-cycle instructions), (2) one load-use stall, <code>l.lwz r4,4(r5)</code> → <code>l.addi r4,r4,1</code>, (3) 4 cycles of entry. Stores to the SPM are 1 cycle. 4 + 17 + 12 + 1 = 34, with the delay-slot l.addi counted among the 18 instructions. Half a point for the entry.'],
+B4b:[0,2,'The givens were sufficient: “all I$ and D$ accesses hit”, so the D$ and SPM sizes don\'t matter. Per event: ISR + main work = 34 + 966 = 1000 cycles → 40 MHz / 1000 = <b>40 kHz</b>. In an exam, write down an assumption and finish rather than leave it blank.'],
+B4c:[1,1,'Right: 6 lines in sets 31, 0, 1, 2, 3, 4. The reason: 72 B starting at 0x1FC spans the 16-byte lines 0x1F0…0x240, so it is per <i>line</i>, not per instruction.'],
+B4d:[1,2,'2 bursts: right. Each burst takes <b>9</b> cycles on the waveform (RAS 0, CAS 2, data 4–7, PRC 8), not 8, so 18 cycles. Count the cycles in the given diagram, PRC included.'],
+B4e:[1.5,3,'Good: you saw misses on both sides (ISR + main loop re-missing) and the inverse step f = rate × cycles/event. But the base work per event was dropped. Per event: 1000 (from b) + 12 misses × 18 (from d) = <b>1216</b> cycles → 50 000 × 1216 = <b>60.8 MHz</b>. Reuse your earlier results instead of new per-instruction estimates.'],
+C01:[3,3,'Exception handlers, I/O and the SPM stack reason: full marks. Strictly, the safe state and low clock are what <i>reset</i> does. The BIOS then sets up the clocks and looks for firmware.'],
+C02:[2.5,3,'Destructive read and leaking refresh without CAS: correct. Order of the read: precharge → RAS (word line on, the charge spreads to the bit line) → <b>sense amplifier latches the whole row</b> → CAS selects the word → restore → close. CAS comes after sensing.'],
+C03:[1,3,'When it pays: correct. But the L9 sequence was missing: (1) DMA block 0 in, blocking · (2) start block 1, compute block 0 · (3) wait for the DMA, swap, start the next · (4) repeat · (5) compute the last block with no transfer.'],
+C04:[2,2,'Accepted. Representative data, and compilers optimising differently per target; counters cost silicon (L4).'],
+C05:[3,3,'Correct cause and fix: put next right after id so both hot fields share one line, halving the misses.'],
+C06:[1.5,3,'Observations fine, explanations weak. -O0 is slow because every variable lives on the stack (load/store around each use), not mainly the I$: the PW6 I$ is 8 KB. -O2 = -O3 because this integer loop leaves little to unroll or inline, so extra code only costs size. -O1 vs -Os is 1 %: call it noise rather than a bottleneck shift.'],
+C07:[2,2,'Correct: a fixed overhead per burst (arbitration behind VGA bursts + SDRAM row setup), so fewer, larger bursts win.'],
+C08:[0.5,3,'<b>Reversed.</b> A cooperative switch saves the <b>callee-saved</b> registers (+ SP r1, return address r9). The caller-saved ones were already saved by the compiler at the call site, because the switch <i>is</i> a call. Stackful coroutines <i>can</i> yield from nested calls (own stack). Preemptive: interrupt at any instruction → save <b>all</b> registers + EPCR/ESR. Half a point for “preemptive saves more”.'],
+C09:[1,2,'Lock placement right. The interleaving should show <i>both entering</i>: C0 reads 1, C1 reads 1, C0 writes 0 and enters, C1 writes 0 and enters. Your example shows a lost increment, not two holders.'],
+C10:[2,2,'Correct. For interrupts, also mention IRQs that come faster than the ISR are missed.'],
+C11:[0.5,3,'Alignment goes the wrong way: shift the <b>smaller</b> operand\'s mantissa <b>right</b> by Δe (mb &gt;&gt;= ea−eb). Left shifts overflow 24 bits. Field extraction was assumed instead of written: <code>e=(a&gt;&gt;24)&amp;0x7F; m=a&amp;0xFFFFFF</code>. <code>(mtot &amp; (1&lt;&lt;24)==1)</code> has a precedence bug (== binds tighter than &amp;) and only needs to run once. The result must be repacked with shifts: <code>(a&amp;0x80000000)|(e&lt;&lt;24)|m</code>. Half a point for the carry → shift-right, e++ idea. The cheat sheet page 2 now has this pseudocode.'],
+C12:[1,2,'Overhead right but name it: argument moves, l.jal / l.jr with delay slots or flushes, saving caller-saved registers, and no optimisation across the call. The cost is <b>code size → I$ pressure</b>, not compilation time.'],
+C13:[1.5,2,'Good: SPM hardware is simpler, caches are transparent to software, the stack goes in the SPM. Missing the other halves: the SPM must be managed by hand and takes address space; the cache needs tags + FSM, and its miss timing is unpredictable (thrashing).']
+};
+function applyOpenGrade(){
+  const sum = ids => ids.reduce((a,id)=>[a[0]+OPEN[id][0], a[1]+OPEN[id][1]],[0,0]);
+  Object.keys(OPEN).forEach(id=>{
+    const [got,max,why] = OPEN[id]; const t = document.getElementById(id+'-t'); if(!t) return;
+    const q = document.getElementById('q-'+id); if(q){ q.classList.add(got>=max?'right':'wrong');
+      const num=q.querySelector('.num'); if(num) num.insertAdjacentHTML('beforeend',`<span class="mark">${got} / ${max}</span>`); }
+    t.insertAdjacentHTML('afterend',`<div class="why">${why}</div>`);
+  });
+  const ids = Object.keys(OPEN), b = sum(ids.filter(i=>i[0]==='B')), c = sum(ids.filter(i=>i[0]==='C'));
+  [['partB',b],['partC',c]].forEach(([pid,[g,m]])=>{ const sec=document.getElementById(pid); if(!sec) return;
+    sec.querySelector('.lead').insertAdjacentHTML('afterend',`<div class="scorecard"><span class="big">${g} / ${m}</span><span>Graded 13.12.2026 · ${Math.round(g/m*100)} %</span></div>`); });
+}
 boot();
 applyGrade();
+applyOpenGrade();
 </script>

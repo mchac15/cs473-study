@@ -60,3 +60,18 @@
   - A32 b→a: set index of a 1 KB stride
   - A41 d→b: why SPM + DMA saves energy
 - Republished as v2 with per-question feedback (key, the student's choice, explanation with source).
+
+### Attempt 1, open parts, 2026-12-13 (Part B and C submitted the next day)
+- **Part B: 15.5 / 30 (52 %) · Part C: 21.5 / 33 (65 %) · total with A: 74 / 109 (68 %).**
+- B: B1 6/7 · B2 2/7 · B3 3.5/5 · B4 4/11.
+- C: C01 3 · C02 2.5 · C03 1 · C04 2 · C05 3 · C06 1.5 · C07 2 · C08 0.5 · C09 1 · C10 2 · C11 0.5 · C12 1 · C13 1.5.
+- Weakest:
+  - Q-format sizing: m off by one (Q3.29 for |x| &lt; 2, apparently copied from the 2023 answer);
+  - int64 cast placed after the multiply, and unsigned types for signed values;
+  - ISR cycle counting (which instructions cost extra);
+  - waveform burst length (8 vs 9);
+  - dropping the base work per event in B4e;
+  - cooperative-switch register sets reversed;
+  - float-add alignment direction.
+- Follow-through credit given where later parts consistently used an earlier wrong value (B2b).
+- Republished as v5 with per-part marks and feedback.
