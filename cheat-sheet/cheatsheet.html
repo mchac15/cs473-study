@@ -555,6 +555,62 @@ for (k = 0; k &lt; 512; k++) {
 <h2>✓ Exam-day checklist</h2>
 <p>Calculator · these 4 sides · Camipro · GECKO5 kit to return · write units on every number · draw the address split / pipeline / timing / buffer timeline before computing · quote PW measurements as evidence (PW3, PW4, PW6) · if stuck: state an assumption and continue · speed-up = old/new.</p>
 </div></section>
+<section class="page">
+<header><h1>CS-473 SPSOC · 5 (additions)</h1><div class="topics">Additions requested 13.12 · L1 waterfall &amp; flushing · L4 fixed systems · L5 memories · L6 BIOS &amp; crt0 · L7 SPM &amp; thrashing · L8 buses — to merge / trim into pages 1–4</div><div class="meta">green = new</div></header>
+<div class="cols">
+
+<h2>L1 · Waterfall model &amp; flushing</h2>
+<div class="new"><b>Waterfall model</b> (classic SoC design flow): strictly <b>sequential phases</b>, each finished before the next starts: system specification → ASIC design → hardware prototype design → firmware design → software design → system integration &amp; test → industrialisation → support &amp; maintenance in the market. Software waits for hardware; bugs found at integration go back to the start ⇒ <b>too slow for time-to-market</b>. Replaced by <b>HW/SW co-design</b>: architecture exploration + HW/SW partitioning on a <b>virtual prototype</b>, then ASIC, firmware and software are developed <b>in parallel</b>.</div>
+<div class="new"><b>Branch/jump problem</b>: the branch is decided in E, but F and D have already fetched/decoded the next instructions (the wrong path if the branch is taken). <b>Flushing</b> = turn those instructions in F and D into bubbles (l.nop) so they never execute → correct result; <b>cost = flush penalty</b>, here 2 cycles per taken branch. <b>Delay slotting</b> instead lets the instructions in the slots <i>always</i> execute and has the compiler fill them with useful work independent of the branch (else l.nop = overhead). Our pipeline: 2 slots (F, D); OR1K ISA exposes 1.</div>
+
+<h2>L4 · Fixed systems vs SoC design</h2>
+<div class="new">On a <b>fixed system</b> (a given chip/PC) the architecture cannot be changed: caches, buses, memories are static. The only thing the programmer can influence and therefore measure is the <b>number of CPU cycles burned</b> by the software (performance counters = hardware counters of clock cycles, as in any i3/i5/i7). In <b>SoC design</b> hardware and software can both change ⇒ also measure hardware parameters: <b>bus occupation, CPU stall cycles, cache hit/miss ratio, cache thrashing latency</b> — to find out whether a hot spot is hardware or software.</div>
+
+<h2>L5 · Memories</h2>
+<div class="new"><b>Asynchronous vs synchronous memory</b>: an <b>asynchronous</b> SRAM/DRAM has no clock: outputs follow the inputs after the access time (t<sub>AA</sub>), the controller must respect the timing parameters itself. A <b>synchronous</b> memory (SSRAM, SDRAM) puts <b>flip-flops on all inputs</b> (address, data, control) and works on clock edges: commands are sampled at the edge, data comes a fixed number of cycles later (CAS latency), bursts deliver one word per clock. Easier to interface with a clocked SoC, pipelinable, faster. Asynchronous DRAM is no longer used.</div>
+<div class="new"><b>DRAM procedures</b> (1T+1C cell, charge leaks):
+<ol><li><b>Read</b>: (1) precharge bit line to V<sub>CC</sub>/2 · (2) activate word line = <b>RAS</b> (pass transistor on) · (3) sense amplifier detects the small swing (≈ V<sub>CC</sub>/4 or ¾V<sub>CC</sub>) and latches the <b>whole row</b> in flip-flops · (4) select the word with the column address = <b>CAS</b> · (5) <b>restore</b>: write the row back (the read destroyed the charge) = CAS end · (6) deactivate word line = RAS end.</li>
+<li><b>Write</b>: (1) activate word line (RAS) · (2) drive the bit lines of the word to 0 V / V<sub>CC</sub> (CAS with write) · (3) deactivate bit lines (CAS end) · (4) deactivate word line (RAS end). Order matters or the capacitors are not charged correctly.</li>
+<li><b>Refresh</b> (periodic, e.g. every 15.6 µs per row): (1) precharge · (2) RAS · (3) sense + latch row · (4) restore · (5) RAS end — <b>no CAS</b>.</li></ol></div>
+<div class="new"><b>Memory facts / processor–memory gap</b>: speed depends on size (smaller = faster) · SSRAM limited to ≈ 16 MiB, made in the <b>digital (logic) process</b>; SDRAM much bigger, needs a <b>memory process</b> · logic speed grows faster than DRAM speed ⇒ the <b>gap grows</b> every year ⇒ the CPU waits more and more for memory ⇒ SPMs, caches, bursts, DMA, buffering (L7–L9).</div>
+<table class="new"><tr><th>memory</th><th>cell / tech</th><th>volatile</th><th>properties</th><th>use</th></tr>
+<tr><td>SRAM (async)</td><td>6T (low energy) / 4T flip-flop + mux</td><td>yes</td><td>fast, big area, random at power-up, no refresh</td><td>small on-chip memories</td></tr>
+<tr><td>SSRAM</td><td>SRAM + input FFs</td><td>yes</td><td>clocked, 1–2 cycle, logic process, ≤ 16 MiB</td><td>caches, SPM, register files</td></tr>
+<tr><td>DRAM (async)</td><td>1T + 1C</td><td>yes</td><td>dense, RAS/CAS multiplexed pins, destructive read, refresh</td><td>obsolete</td></tr>
+<tr><td>SDRAM</td><td>1T + 1C, banks</td><td>yes</td><td>clocked commands, CL, bursts, refresh, memory process</td><td>main memory (32 MiB on board)</td></tr>
+<tr><td>EEPROM</td><td>floating-gate MOSFET</td><td>no</td><td>byte-programmable, small, slow, I²C or on-chip</td><td>parameters, calibration</td></tr>
+<tr><td>OTPROM</td><td>fuses (burned)</td><td>no</td><td>write once, often partly factory-programmed</td><td>MAC address, keys, product ID</td></tr>
+<tr><td>Flash (parallel)</td><td>floating gate, SLC/MLC/TLC/QLC</td><td>no</td><td>dense, read like SRAM, write 1→0 only, block erase, slow write</td><td>firmware in the SoC</td></tr>
+<tr><td>Flash (serial)</td><td>same, SPI / QSPI / I²C</td><td>no</td><td>few pins, sector 4 KB 30 ms, page 256 B 700 µs</td><td>external firmware, SD cards</td></tr></table>
+
+<h2>L6 · BIOS, bootloader, crt0</h2>
+<div class="new"><b>BIOS</b> = firmware that performs <b>hardware initialisation</b> at power-on/reset and provides runtime services. <b>Bootloader</b> = program responsible for <b>booting</b>: bring up the next program (kernel/OS), possibly guarding device state and the trusted environment. On a <b>PC</b> the BIOS calls a separate bootloader, which loads the OS. In <b>embedded systems</b> both are one program (so the BIOS is often, incorrectly, called the bootloader).</div>
+<div class="new"><b>Reset</b>: safe state (everything disabled, low clock) → the CPU jumps to the <b>reset vector</b>, an address fixed in hardware in the BIOS area (lecture example <b>0xF000_0000</b>; VP exception table: reset at <b>0xF000_0070</b>). <b>Why the stack (and argc = 0, argv = NULL) go in the SPM</b>: after reset the registers are unknown and nothing off-chip is guaranteed: the SDRAM may be absent or its controller not yet initialised. The only RAM certain to work is <b>on-chip</b>: the SPM (0xC000_0000…1FFF) ⇒ r1 = 0xC0001FFC; argc/argv are passed in r3/r4 (no command line) and main(0, NULL) is called with the stack there.</div>
+<div class="new"><b>crt0.S structure</b> (pseudocode, L6):
+<pre>vectors: each → l.j _except
+_reset: r1 = SPM end   # stack on chip
+        r3 = 0         # argc
+        call main      # slot: r4 = 0
+_end:   loop forever   # never return
+_except:
+        push all regs on the stack
+        find cause, call C handler
+        pop all regs
+        l.rfe ; l.nop  # delay slot</pre>
+Simplest handler: just <code>l.rfe; l.nop</code>. One routine per exception = big (push/pop in each). One common <code>_except</code> + C dispatch = small (our crt0). crtbegin.S (clear .bss) / crtend.S (cleanup) are OS-specific ⇒ omitted, <code>-nostartfiles</code>.</div>
+<div class="new"><b>Function call vs exception</b>: call = <code>l.jal</code>, return address in r9, only the registers the function uses are saved (ABI), return <code>l.jr r9</code>. Exception = HW stores PC in <b>EPCR</b> and SR in ESR, jumps to a vector, supervisor mode; can happen between any two instructions ⇒ handler must save <b>all</b> registers it (or the C code) may touch; return with <b>l.rfe</b> (has a delay slot).</div>
+<div class="new"><b>After the BIOS</b>: (1) set up clocks (VP: fixed) · (2) basic exception handlers · (3) needed I/O (e.g. flash controller) · (4) look for firmware (magic number) · (5) check the <b>bypass</b> option · (6) copy firmware to RAM or execute it in place from flash, in trusted or non-trusted mode · (7) <b>jump to the firmware</b>. <b>Why bypass</b>: to update the firmware (or when it is broken/missing), the BIOS must not start it but enter <b>update mode</b>: activate the needed peripherals and receive a new image (USB DFU, JTAG, RS232 upload as on the VP). Good BIOS: never crashes, small (on every chip), speed secondary.</div>
+
+<h2>L7 · SPM for code, thrashing, n-way</h2>
+<div class="new"><b>Why SPMs are rarely used for instructions</b>: the programmer must decide which code lives there and copy it in (DMA) before it runs; the code must be <b>relocatable</b> and use only <b>relative branches</b>; the part being executed must always be present (double buffering of code is hard); OSes don't support it. An I-side SPM is used only for a known hot loop/function that would otherwise be reloaded into the I$ — loaded once while the CPU does preparatory work. The <b>I$ does this automatically</b>, so code normally goes through the cache.</div>
+<div class="new"><b>Cache thrashing</b> (direct-mapped): memory is cut into cache-sized regions; blocks with the same index bits in different regions map to the <b>same line</b>. If a program alternates between two such blocks A and B: load A, evict A load B, evict B load A … every access misses and pays a full line fill ⇒ <b>worse than no cache</b>. <b>n-way set-associative</b>: tag + data memory split into n direct-mapped ways ⇒ each index has <b>n places</b>; A and B can both stay (2-way) ⇒ hits. Thrashing returns only when &gt; n hot blocks share a set (PW4 T3: 256 rows in one 4-way set). Cost: n tag comparisons + a replacement policy (FIFO, LRU, PLRU).</div>
+
+<h2>L8 · Buses &amp; PIO</h2>
+<div class="new"><b>Master / slave</b>: a <b>master</b> (requester) initiates the transfer (CPU I$/D$ masters, DMA, VGA); a <b>slave</b> (listener) only responds (SDRAM controller, UART, PIO, DMA registers). The <b>arbiter</b> grants the bus to one requesting master at a time. A transfer carries: address, read/write, data, handshake.</div>
+<div class="new"><b>Tri-state bidirectional bus</b>: every device connects its outputs to <b>shared wires</b> through tri-state drivers (0, 1 or high-impedance Z); only the device that talks drives, all others are Z; the same wires carry data both ways. <b>Not used on chip</b>: slow (large capacitance of the shared wire and the drivers) and if two drivers are enabled at once → <b>short circuit</b>. On chip instead: separate in/out signals combined with <b>OR (or AND) gates</b>; every idle unit drives 0.</div>
+<div class="new"><b>Shared bus</b> (VP): one master at a time, simple, cheap, bottleneck. <b>Crossbar</b> (point-to-point): a switch matrix + manager connects each master to each slave ⇒ <b>several master–slave pairs transfer at the same time</b> if they target different slaves; more area/wires. <b>Ring / NoC</b> (streaming): devices on a ring, data passes from node to node; scales to many units, latency grows with hops; a DMA's two phases can overlap. AMBA: all three · CoreConnect: bus · Avalon: special crossbar · Wishbone: all.</div>
+<div class="new"><b>PIO</b> = block giving <b>external pins</b> configurable as input or output for slow devices (switches, buttons, LEDs, power switches, config bits). Registers: <b>mode</b> (direction per pin), <b>output</b>, <b>input</b> (actual pin level, even for outputs), optional <b>IRQ control</b> (on change/level), often <b>set/clear/toggle</b> registers (change one pin without read-modify-write). Reset ⇒ all pins input (protects external circuits). Specialised: PI only (buttons, dips), PO only (7-segment). Multi-function pins ⇒ configure the pin mux first.</div>
+</div></section>
 <script>
 /* overflow check (screen only): a page whose columns spill sideways is too full */
 addEventListener('load',()=>{const bad=[];document.querySelectorAll('.page').forEach((p,i)=>{const c=p.querySelector('.cols');

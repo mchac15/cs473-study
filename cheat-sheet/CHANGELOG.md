@@ -2,6 +2,14 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-13 · **page 5 "additions"** (temporary, the student will trim back to 4 pages). Green, by lecture:
+  - L1: waterfall definition, flushing and why;
+  - L4: fixed systems, so only CPU cycles;
+  - L5: sync vs async memory, numbered DRAM read/write/refresh, memory facts and processor–memory gap, an 8-row memory table (restored and extended);
+  - L6: BIOS vs bootloader, reset vector (0xF000_0000 example / 0xF000_0070), why the stack and argc/argv are in the SPM, crt0 pseudocode, function vs exception, after the BIOS and why bypass;
+  - L7: why SPMs are rarely used for code, thrashing, n-way;
+  - L8: master/slave, tri-state buses, shared/crossbar/ring, PIO.
+  - Pages 1–4 unchanged.
 - 2026-12-13 · §8/§9 green boxes: pseudocode replaced by **real C** at the student's request.
   - `fx_add`/`fx_mul` (int64_t, rounding), with div, conversion, mixed formats and MAC kept as comments.
   - `f_mul`/`f_add` for the own format (MM/EM/B macros for PW2 or 2023): XOR sign, bias, one-shift normalisation; add with swap so |a|≥|b|, right alignment, carry, cancellation, signed subtraction. IEEE differences and the no-overflow limit (|v|&lt;32) as comments.
