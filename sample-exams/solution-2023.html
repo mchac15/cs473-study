@@ -133,7 +133,8 @@ a{color:var(--accent)}
 <section class="q" id="q4"><h2>Question 4 · Back of the envelope<span>11 points</span></h2>
 <div class="part"><div class="lab">(a)<small>3 pts</small></div><div>
   <div class="ans"><b>57 cycles</b> from IRQ to the end of the ISR</div>
-  <div class="work"><ul><li>25 instructions, including the <code>l.addi</code> in the <code>l.rfe</code> delay slot.</li><li>23 × 1 cycle (stack in SPM, D$ hits) + 2 sensor accesses (<code>l.sw 4(r2)</code>, <code>l.lwz 8(r2)</code>) × 15 = 53.</li><li>+ 1 load-use stall: <code>l.lwz r2,0(r3)</code> is directly followed by <code>l.slli r5,r2,2</code>.</li><li>+ 3 cycles IRQ → ISR. Total 3 + 53 + 1 = 57.</li></ul></div>
+  <div class="work"><ul><li>25 instructions, including the <code>l.addi</code> in the <code>l.rfe</code> delay slot.</li><li>23 × 1 cycle (stack in SPM, D$ hits) + 2 sensor accesses (<code>l.sw 4(r2)</code>, <code>l.lwz 8(r2)</code>) × 15 = 53.</li><li>+ 1 load-use stall: <code>l.lwz r2,0(r3)</code> is directly followed by <code>l.slli r5,r2,2</code>.</li><li>+ 3 cycles IRQ → ISR. Total 3 + 53 + 1 = 57.</li></ul>
+  <b>Which accesses are slow?</b> Follow the base register. r2 = <code>sensorBase</code> (uncacheable sensor, 15 cycles <i>read or write</i>): <code>l.sw 4(r2),r0</code> clears the sensor interrupt, <code>l.lwz r4,8(r2)</code> reads the data. Then <code>l.lwz r2,0(r3)</code> <b>overwrites r2</b>. r3 = <code>&amp;sensorDataStruct</code> and r5 = &amp;sensorData[wp] point to an ordinary global in cacheable RAM, so <code>l.lwz r2,0(r3)</code>, <code>l.sw 0(r3),r2</code> and <code>l.sw 0(r5),r4</code> are 1-cycle D$ hits.</div>
   <div class="alt">Without the load-use stall: 56 · if <code>l.rfe</code> also flushes the pipeline: 58 · if “15 cycles” means 15 extra per access: 59. State which one you assume.</div>
   <div class="src">L1, L8</div></div></div>
 <div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
