@@ -1,0 +1,163 @@
+<title>CS-473 Exam 2023 Solutions</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;600&family=IBM+Plex+Sans+Condensed:wght@600;700&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: a marked exam answer sheet — one paper column, questions as numbered blocks, answer first, working after. */
+:root{
+  --paper:#fbfbf8; --sheet:#ffffff; --ink:#16202a; --mute:#5b6874; --rule:#d5dbe0;
+  --accent:#0f5f73; --accent-soft:#dcecf0; --ans:#2d7a3e; --ans-soft:#e2f1e5; --alt:#b4430e; --alt-soft:#f8e4d8; --code:#f1f3f5;
+  --f-display:"IBM Plex Sans Condensed","Arial Narrow",system-ui,sans-serif;
+  --f-body:"IBM Plex Sans",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --f-mono:"IBM Plex Mono",ui-monospace,Menlo,monospace;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){
+  --paper:#0f1417; --sheet:#151c20; --ink:#e4e9ec; --mute:#9aa6af; --rule:#2c363d;
+  --accent:#6cc3d6; --accent-soft:#16343c; --ans:#7cc98b; --ans-soft:#1b3322; --alt:#f0905c; --alt-soft:#3b2418; --code:#1d262b; color-scheme:dark}}
+:root[data-theme="dark"]{
+  --paper:#0f1417; --sheet:#151c20; --ink:#e4e9ec; --mute:#9aa6af; --rule:#2c363d;
+  --accent:#6cc3d6; --accent-soft:#16343c; --ans:#7cc98b; --ans-soft:#1b3322; --alt:#f0905c; --alt-soft:#3b2418; --code:#1d262b; color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:16px/1.6 var(--f-body)}
+.wrap{max-width:860px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:24px 60px}
+h1,h2{font-family:var(--f-display);text-wrap:balance;line-height:1.2;margin:0}
+code,pre{font-family:var(--f-mono);font-size:.88em}
+code{background:var(--code);padding:1px 4px;border-radius:3px}
+pre{background:var(--code);padding:10px 12px;border-radius:6px;overflow-x:auto;line-height:1.45;margin:8px 0}
+pre code{background:none;padding:0}
+.cover{background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:22px max(16px,4%)}
+.cover h1{font-size:27px}
+.cover .sub{color:var(--mute);margin-top:4px}
+.cover table{border-collapse:collapse;margin-top:14px;font-variant-numeric:tabular-nums}
+.cover td,.cover th{border:1px solid var(--rule);padding:4px 14px;text-align:left}
+.cover p{margin:12px 0 0;color:var(--mute);font-size:15px;max-width:68ch}
+nav{display:flex;gap:14px;flex-wrap:wrap;margin:18px 0 0;font-size:14px}
+nav a{color:var(--accent)}
+.q{margin-top:34px}
+.q h2{font-size:23px;border-bottom:2px solid var(--ink);padding-bottom:4px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.q h2 span{font-family:var(--f-body);font-weight:500;font-size:14px;color:var(--mute)}
+.part{display:grid;grid-template-columns:3.4em minmax(0,1fr);gap:4px 14px;padding-block:14px;border-bottom:1px solid var(--rule)}
+.part .lab{font-family:var(--f-display);font-weight:700;font-size:18px}
+.part .lab small{display:block;font-family:var(--f-body);font-weight:500;font-size:12px;color:var(--mute)}
+.part > div{min-width:0}
+.ans{background:var(--ans-soft);border-left:3px solid var(--ans);padding:6px 10px;border-radius:0 4px 4px 0;font-weight:500;max-width:70ch}
+.ans b{color:var(--ans)}
+.work{margin:8px 0 0;max-width:70ch}
+.work ul{margin:4px 0;padding-left:20px}
+.alt{margin-top:8px;background:var(--alt-soft);border-left:3px solid var(--alt);padding:5px 10px;font-size:15px;border-radius:0 4px 4px 0;max-width:70ch}
+.src{font-size:13px;color:var(--mute);margin-top:6px}
+.notes{margin-top:34px;background:var(--sheet);border:1px solid var(--rule);border-radius:4px;padding:16px 18px}
+.notes h2{font-size:20px;margin-bottom:6px}
+.notes ul{margin:0;padding-left:20px}
+a{color:var(--accent)}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+@media (max-width:560px){.part{grid-template-columns:minmax(0,1fr)}.cover h1{font-size:23px}}
+</style>
+
+<main class="wrap">
+<section class="cover">
+  <h1>CS473 exam 19.12.2023 · short solution</h1>
+  <div class="sub">30 points · answer first, then the working · assumptions in orange</div>
+  <table aria-label="Points per question"><tr><th>Question</th><th>Topic</th><th>Points</th></tr>
+    <tr><td>1</td><td>Theory</td><td>7</td></tr><tr><td>2</td><td>Number formats</td><td>7</td></tr>
+    <tr><td>3</td><td>Hot spots</td><td>5</td></tr><tr><td>4</td><td>Back of the envelope</td><td>11</td></tr></table>
+  <p>Matches every value in the red “2023 EXAM” boxes of your cheat sheet. Where the statement leaves a choice, the main answer states the assumption and the orange box gives the alternative values. In the exam, write your assumption down: that is what earns the points.</p>
+  <nav aria-label="Questions"><a href="#q1">Q1 Theory</a><a href="#q2">Q2 Number formats</a><a href="#q3">Q3 Hot spots</a><a href="#q4">Q4 Back of the envelope</a></nav>
+</section>
+
+<section class="q" id="q1"><h2>Question 1 · Theory<span>7 points</span></h2>
+<div class="part"><div class="lab">(a)<small>1 pt</small></div><div>
+  <div class="ans"><b>Endianness.</b> The four bytes are reversed: the or1300 is big-endian, the device/memory little-endian.</div>
+  <div class="work">0x22110000 instead of 0x00001122 is the same four bytes in the opposite order. Fix: <code>swap_u32()</code> on every word to or from a device.</div>
+  <div class="src">L2, PW5</div></div></div>
+<div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
+  <div class="ans">Coherence: a <b>newer copy</b> of a datum exists somewhere other than where it is used. It is a location problem; waiting doesn’t fix it.</div>
+  <div class="work">On a single CPU it occurs in two ways. Naming both is safest:<ul>
+    <li><b>Pipeline</b>: a result is still in E/M/W while the next instruction reads the stale register. Fixed by forwarding (the lecture’s own example).</li>
+    <li><b>Write-back D$ / SPM</b>: the dirty line exists only in the cache while the DMA or VGA reads SDRAM, or the DMA writes SDRAM while the D$ holds a stale copy. Fixed by flushing, write-through or uncacheable memory.</li></ul></div>
+  <div class="src">L1 p.25, L7</div></div></div>
+<div class="part"><div class="lab">(c)<small>2 pts</small></div><div>
+  <div class="ans">A <b>cache</b> is invisible in the address map; <b>hardware</b> decides what it holds. An <b>SPM</b> has its own address range; <b>software</b> decides what goes in.</div>
+  <div class="work">Cache: tags + FSM + replacement; transparent, but timing is unpredictable (misses, thrashing). SPM: small on-chip RAM, filled by copy or DMA; 1-cycle and deterministic; cheaper hardware (no tags).</div>
+  <div class="src">L7</div></div></div>
+<div class="part"><div class="lab">(d)<small>2 pts</small></div><div>
+  <div class="ans">Harvard = instruction and data accessed <b>in the same cycle</b> over separate paths.</div>
+  <div class="work"><ul><li>An I$ hit and a D$ hit in the same cycle.</li>
+    <li>An I$ hit while the data master uses the bus (D$ miss to SDRAM or an uncached peripheral access), or the reverse: an I$ miss on the bus while the D$ hits.</li></ul>
+    When both masters need the bus at the same time, it behaves as Von Neumann.</div>
+  <div class="src">L1 p.20–21, L7</div></div></div>
+</section>
+
+<section class="q" id="q2"><h2>Question 2 · Number formats<span>7 points</span></h2>
+<div class="part"><div class="lab">(a)<small>2 pts</small></div><div>
+  <div class="ans">x: <b>Q3.29</b> · b: <b>Q1.31</b> · accumulator: <b>Q4.60 in 64 bit</b> · returned y: <b>Q3.29</b> via <code>(int32_t)(acc &gt;&gt; 31)</code></div>
+  <div class="work"><ul><li>|x| ≤ 4 needs sign + 2 integer bits → Q3.29.</li><li>|b| &lt; 1 → Q1.31.</li><li>Q3.29 × Q1.31 = Q4.60, accumulated in 64 bits. Partial sums may wrap, but two’s-complement wrap cancels when the final |y| ≤ 4.</li></ul></div>
+  <div class="alt">Strictly, +4.0 is not representable in Q3.29 (its maximum is 4 − 2⁻²⁹). If +4.0 must be exact, use Q4.28 and say so. A cheaper alternative: shift each product by 31 and accumulate in 32-bit Q3.29, losing precision.</div>
+  <div class="src">L3, PW2</div></div></div>
+<div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
+  <div class="ans">They are called <code>length</code> times in the hot loop, and <b>the call overhead is as large as the work</b>. Inlining removes it.</div>
+  <div class="work">Each call costs:<ul><li>argument moves to r3/r4;</li><li><code>l.jal</code> + <code>l.jr r9</code> (two jumps, each with a flush or delay slot);</li><li>saving the caller-saved registers;</li><li>no optimisation across the call (fields can’t stay in registers, no scheduling).</li></ul>The price: bigger code, so more I$ pressure.</div>
+  <div class="src">L1, L2/L3</div></div></div>
+<div class="part"><div class="lab">(c)<small>3 pts</small></div><div>
+  <div class="ans">Layout: sign bit 31 · mantissa bits 30..7 (bit 30 = ½) · exponent bits 6..0, excess-124. The mantissa product lies in [¼, 1), so <b>at most one normalisation shift</b> is needed.</div>
+<pre><code>myFloat myMult(myFloat a, myFloat b) {
+  uint32_t ma = a &amp; 0x7FFFFF80, mb = b &amp; 0x7FFFFF80;
+  if (ma == 0 || mb == 0) return 0;
+  uint32_t s = (a ^ b) &amp; 0x80000000;
+  int32_t  e = (int32_t)(a &amp; 0x7F) + (int32_t)(b &amp; 0x7F)
+               - 124 - 1;                  /* assume product &lt; 1/2 */
+  uint32_t m = (uint32_t)(((uint64_t)ma * mb) &gt;&gt; 30); /* product · 2^32 */
+  if (m &amp; 0x80000000) { m &gt;&gt;= 1; e++; }   /* normalise (exam hint) */
+  return s | (m &amp; 0x7FFFFF80) | ((uint32_t)e &amp; 0x7F);
+}</code></pre>
+  <div class="work">The exponents add, so the true exponent is Ea + Eb − 248 and the stored one Ea + Eb − 124. Scaling the product by 2³² puts bit 31 at ½, which matches the hint “normalise if bit 31 is 1”.</div>
+  <div class="alt">Equivalent version (the one on your cheat sheet): start from e = Ea + Eb − 124, shift the product right by 31, then <code>if (!(m &amp; 0x40000000)) { m &lt;&lt;= 1; e--; }</code>.</div>
+  <div class="src">L3, PW2 myflpt</div></div></div>
+</section>
+
+<section class="q" id="q3"><h2>Question 3 · Hot spots<span>5 points</span></h2>
+<div class="part"><div class="lab">(a)<small>1 pt</small></div><div>
+  <div class="ans">f3 = <b>8 924</b> cycles · f2 = <b>848 006</b> cycles</div>
+  <div class="work">71 392 / 8 = 8 924 · 0.98 × 865 312 = 848 005.76 ≈ 848 006</div>
+  <div class="src">L4</div></div></div>
+<div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
+  <div class="ans">New run time <b>870 418</b> cycles · speed-up <b>1.092</b> (≈ 9 %)</div>
+  <div class="work">12 365 + 848 006 + 8 924 + 1 123 = 870 418 (check: 950 192 − 62 468 − 17 306). S = 950 192 / 870 418. Speed-up is old/new over the whole program: f3 was only 7.5 % of it (Amdahl). Never add the per-function factors.</div>
+  <div class="src">L4</div></div></div>
+<div class="part"><div class="lab">(c)<small>2 pts</small></div><div>
+  <div class="ans">Two of: fewer cache evictions of f2 · new code layout removes aliasing · less bus occupation · f3 leaves f2’s data in the cache.</div>
+  <div class="work"><ul><li>The smaller, faster f3 touches fewer lines, so it evicts less of f2’s code and data from the I$/D$, and f2 gets fewer conflict misses.</li><li>The rewrite moves the code layout, so f2 maps to different sets and no longer aliases with f3.</li></ul>Also accepted: f3 occupies the bus less, so f2 stalls less.</div>
+  <div class="src">L4, L7</div></div></div>
+</section>
+
+<section class="q" id="q4"><h2>Question 4 · Back of the envelope<span>11 points</span></h2>
+<div class="part"><div class="lab">(a)<small>3 pts</small></div><div>
+  <div class="ans"><b>57 cycles</b> from IRQ to the end of the ISR</div>
+  <div class="work"><ul><li>25 instructions, including the <code>l.addi</code> in the <code>l.rfe</code> delay slot.</li><li>23 × 1 cycle (stack in SPM, D$ hits) + 2 sensor accesses (<code>l.sw 4(r2)</code>, <code>l.lwz 8(r2)</code>) × 15 = 53.</li><li>+ 1 load-use stall: <code>l.lwz r2,0(r3)</code> is directly followed by <code>l.slli r5,r2,2</code>.</li><li>+ 3 cycles IRQ → ISR. Total 3 + 53 + 1 = 57.</li></ul></div>
+  <div class="alt">Without the load-use stall: 56 · if <code>l.rfe</code> also flushes the pipeline: 58 · if “15 cycles” means 15 extra per access: 59. State which one you assume.</div>
+  <div class="src">L1, L8</div></div></div>
+<div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
+  <div class="ans">f<sub>max</sub> ≈ <b>47.3 kHz</b></div>
+  <div class="work">Per sample: ISR + main work = 57 + 1000 = 1057 cycles. 50·10⁶ / 1057 = 47 304 Hz. Any faster and main never catches up, so samples are lost or overwritten.</div>
+  <div class="src">L8</div></div></div>
+<div class="part"><div class="lab">(c)<small>1 pt</small></div><div>
+  <div class="ans"><b>4 I$ lines</b>: 0xC0, 0xE0, 0x100, 0x120</div>
+  <div class="work">25 × 4 B = 100 B, from 0xC8 to 0x12B. It starts mid-line, so count the lines by address, not with ⌈100/32⌉.</div>
+  <div class="src">L7</div></div></div>
+<div class="part"><div class="lab">(d)<small>2 pts</small></div><div>
+  <div class="ans"><b>23 cycles</b> per 32-byte line</div>
+  <div class="work">32 B over the 16-bit bus = 16 transfers. RAS at 0, CAS at 3, D0..D15 in cycles 6–21, PRC at 22: 3 + 3 + 16 + 1 = 23. The controller packs 2 × 16 bit into each 32-bit bus word at no cost.</div>
+  <div class="alt">22 if PRC is not counted (the CPU restarts after the last word). Say which.</div>
+  <div class="src">L5</div></div></div>
+<div class="part"><div class="lab">(e)<small>3 pts</small></div><div>
+  <div class="ans">+184 cycles per sample → f<sub>max</sub> ≈ <b>40.3 kHz</b></div>
+  <div class="work">Worst case: all 4 ISR lines miss (4 × 23 = +92). Back in main, the 4 lines the ISR evicted miss again (+92). New period 1057 + 184 = 1241 cycles → 50·10⁶ / 1241 ≈ 40 290 Hz.</div>
+  <div class="alt">With the 22-cycle line fill: +176 → 1233 cycles → 40.6 kHz.</div>
+  <div class="src">L5, L7</div></div></div>
+</section>
+
+<section class="notes" aria-labelledby="n"><h2 id="n">Notes vs your cheat sheet</h2>
+<ul><li>Every value matches the red “2023 EXAM” boxes.</li>
+<li>Q2c: the cheat sheet normalises the other way round (shift by 31, then shift left if bit 30 = 0). Both are correct. The version above follows the exam’s hint.</li>
+<li>Q1b: the exam’s “data-coherence” matches the L1 pipeline example (forwarding); the cheat sheet’s §2 leans on the cache/DMA view. Give both.</li></ul></section>
+</main>
