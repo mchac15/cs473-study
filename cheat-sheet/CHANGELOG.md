@@ -2,6 +2,12 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-13 · **merged Atilla's "CS-473 Final Cheatsheet EDIT.pdf"** (an edit of the original PDF, not of cheatsheet.html):
+  - **page 6** (blue) holds all of his new content: the OR1K assembly table, OR1K details plus the A–W glossary, caches in plain words, devices/base addresses/uncached, recipes 1–6, the tri-state buffer note, PW rules at a glance.
+  - **Page 2** gets his corrections: 7 int bits incl. sign, zoom ≈ 2^16.6, 1 transfer/clock = bus width.
+  - **Not taken:** his block moves (layout only), and his removal of "0 How to score", which stays.
+  - His PW3 line ("memory distance adds wait cycles") was annotated with the precise meaning (1 SDRAM cycle = N CPU cycles).
+  - EDIT.pdf is kept as is for reference.
 - 2026-12-13 · **page 5 "additions"** (temporary, the student will trim back to 4 pages). Green, by lecture:
   - L1: waterfall definition, flushing and why;
   - L4: fixed systems, so only CPU cycles;
