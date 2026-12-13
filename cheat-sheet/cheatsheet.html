@@ -40,6 +40,7 @@ ul,ol{margin:.3mm 0 .8mm;padding-left:3.6mm}
 li{margin:0 0 .2mm}
 sub,sup{font-size:70%;line-height:0}
 .page.dense{font-size:6.8pt;line-height:1.12}.page.dense p{margin-bottom:.45mm}.page.dense h2{margin:1mm 0 .45mm}.page.dense table{margin:.3mm 0 .6mm}.page.dense table{font-size:6.15pt}.page.dense pre,.page.dense code{font-size:6pt}
+.page.dense2{font-size:6.5pt;line-height:1.1}.page.dense2 table{font-size:5.9pt}.page.dense2 pre,.page.dense2 code{font-size:5.7pt}.page.dense2 pre{white-space:pre;overflow:hidden;line-height:1.1;padding:.5mm .8mm;margin:.4mm 0 .6mm}.page.dense2 .new,.page.dense2 .exam,.page.dense2 .box{padding:.45mm .8mm;margin:.5mm 0 .7mm}.page.dense2 td,.page.dense2 th{padding:.15mm .6mm}
 @media screen{body{background:#888}.page{background:#fff;margin:6mm auto;box-shadow:0 0 4px #0006}.page.over{outline:2px solid red}}
 </style></head><body>
 <section class="page">
@@ -164,7 +165,7 @@ myTest: l.jr r9      # return to caller
 <tr><td><b>SoC vs PC</b></td><td>MB not GB, 1 core, mW → you can’t ignore the hardware.</td></tr>
 </table>
 </div></section>
-<section class="page dense">
+<section class="page dense dense2">
 <header><h1>CS-473 SPSOC · 2/4</h1><div class="topics">Number formats · Mandelbrot &amp; graphics (PW2) · Profiling &amp; perf counters (PW3) · Memories (SRAM / SDRAM / flash)</div><div class="meta">dashed red = 2023 exam solution</div></header>
 <div class="cols">
 
@@ -174,12 +175,26 @@ myTest: l.jr r9      # return to caller
 <li><b>mul</b>: Qa.b × Qc.d = <b>Q(a+c).(b+d)</b> → needs 64 bit; back to Qm.f: <b>&gt;&gt; f</b> (drops f LSBs; top m bits must be pure sign → range check).</li>
 <li><b>Q change</b> Qa.b → Qa’.b’: shift by b’−b (signed right shift = arithmetic).</li>
 <li><b>No overflow detection</b> (3+6 in Q4.4 → 1001.0000 = −7, silently). Only protection: range argument + 64-bit products. Underflow → 0 (ok).</li></ul>
-<pre>/* widen BEFORE multiplying */
-xx = (fxpt_8_24)(((int64_t)x * x) &gt;&gt; 24);
-/* escape test */
-if (xx + yy &gt;= (4 &lt;&lt; 24)) break;</pre>
-<p><b>Without the int64_t cast</b>: 32-bit product keeps only the low 32 bits of the Q16.48 result → integer part and sign lost → garbage for |v| ≳ 2<sup>−4</sup>.</p>
-<table><tr><td><b>Q8.24 × Q8.24</b></td><td>64-bit Q16.48: [16 int | 24 frac KEEP | 24 frac drop] → &gt;&gt;24, keep low 32 → Q8.24; top 8 of the 16 int bits lost (must be sign)</td></tr></table>
+<div class="new"><span class="t">Fixed-point ops — pseudocode</span> (int32_t raw, f fraction bits, int64_t intermediates)
+<pre>to_fx(v) = (int32_t)round(v·2^f)
+to_real(x) = x / 2^f
+add/sub  r = a ± b        /* same Qm.f */
+align    Qa.b→Qa.c: c&gt;b ? x&lt;&lt;(c−b)
+                        : x&gt;&gt;(b−c)  /* arith */
+cmp/neg  int compare; −x; x&lt;0 ? −x : x
+×÷ 2^n   x&lt;&lt;n, x&gt;&gt;n; ×int k: x*k
+mul      p = (int64_t)a * b;  /* Q2m.2f */
+         r = (int32_t)((p + (1LL&lt;&lt;(f−1)))
+                       &gt;&gt; f); /* rounded */
+         /* no "+…" = truncate; mixed
+            Qa.b×Qc.d → &gt;&gt; (b+d−f_out) */
+div      r = (int32_t)
+             (((int64_t)a &lt;&lt; f) / b);
+MAC      int64_t acc += (int64_t)a*b;
+         r = acc &gt;&gt; f;         /* once */
+overflow not flagged → range argument,
+         or saturate p to INT32_MIN/MAX</pre>
+<b>Without the int64_t cast</b> the product keeps only its low 32 bits → integer part and sign lost. Q8.24×Q8.24 = Q16.48: &gt;&gt;24, keep low 32 → top 8 int bits lost (must be sign).</div>
 <p><b>Choosing m, f</b> (method the exam wants): (1) bound every variable &amp; intermediate; (2) m = sign + ⌈log₂ max⌉; (3) all other bits to f; (4) products in 64 bit then shift back; (5) sums: guard bits (log₂ #terms) or wide accumulator.</p>
 <p><b>PW2 argument</b>: loop runs while |z|² &lt; 4, view |c| ≤ 2.5 ⇒ |z²+c| &lt; 6.5 ⇒ intermediates &lt; 6.5² = 42.25 &lt; 64 ⇒ 6 int bits enough; Q8.24 = 3× margin, δ = 3/512 exact (98 304 = 3·2<sup>15</sup> LSB), zoom 2<sup>15</sup> before δ hits 1 LSB.</p>
 <div class="exam"><span class="t">2023 EXAM</span> Q2a FIR y[n]=Σb<sub>i</sub>x[n−i], −4≤x,y≤4, −1&lt;b&lt;1, 32-bit, max precision: <b>x Q3.29</b> (sign + 2 bits; strictly +4.0 needs Q4.28 — say which) · <b>b Q1.31</b> · product Q3.29×Q1.31 = <b>Q4.60</b> in 64 bit · accumulate in 64 bit (guard bits if partial sums &gt; 4) · return y: sum &gt;&gt; 31 → Q3.29. Justify each with its range.<br><b>Q2b why inline myAdd/myMult</b>: called per tap in the hot loop; each call = arg moves to r3/r4, l.jal + l.jr r9 (2 jumps: flush/delay slots), caller-saved saves, and blocks optimisation across the call (keep fields in registers, scheduling). Overhead can exceed the work. Cost: bigger code (I$ pressure).</div>
@@ -188,7 +203,32 @@ if (xx + yy &gt;= (4 &lt;&lt; 24)) break;</pre>
 <p>Scientific notation in base 2: <b>mantissa × 2<sup>exp</sup></b>, normalise so one 1 before the point (5 = 101 = 1.01·2²; 0.375 = 0.011 = 1.1·2<sup>−2</sup>). Point “floats” ⇒ huge dynamic range.</p>
 <table><tr><th>31</th><th>30 … 23</th><th>22 … 0</th></tr><tr><td>s</td><td>exponent E, excess-127</td><td>fraction f (hidden 1 not stored)</td></tr></table>
 <p><b>IEEE-754 single</b>: v = (−1)<sup>s</sup>·(1 + f/2<sup>23</sup>)·2<sup>E−127</sup>, 1 ≤ m &lt; 2. 5.0 = 0 10000001 0100… = <b>0x40A00000</b> · 0.375 = 0 01111101 1000… = <b>0x3EC00000</b> · L3: <b>0x40490FDB</b>: E = 128 → 1.5708·2 = π.</p>
-<p><b>add</b>: shift smaller operand right by Δe until exponents match → add mantissas → normalise → round. Nearly-equal subtraction cancels top bits = <b>loss of significance</b>. <b>mul</b>: XOR signs · add exponents (− one bias) · multiply mantissas · normalise (≤ 1 shift for normalised inputs). <b>div</b>: subtract exps, divide mantissas. Decimal check: 5·10³ + 3·10¹ = 5.03·10³; (2·10³)(4·10²) = 8·10⁵.</p>
+<div class="new"><span class="t">Floating-point ops — pseudocode</span> (32 bit: s | E excess-B | M; IEEE B = 127, 23-bit M + hidden 1 → m ∈ [2²³, 2²⁴) = 1.M)
+<pre>unpack s = x&gt;&gt;31; e = (x&gt;&gt;23) &amp; 0xFF;
+       m = (x &amp; 0x7FFFFF) | 0x800000;
+       e == 0 → zero  /* no denormals */
+pack   e &lt;= 0 → s&lt;&lt;31  /* underflow 0 */
+       s&lt;&lt;31 | e&lt;&lt;23 | (m &amp; 0x7FFFFF)
+mul    s = sa^sb; e = ea+eb−B;
+       m = ((uint64_t)ma*mb) &gt;&gt; 23;
+       if (m&gt;&gt;24) { m&gt;&gt;=1; e++; }
+div    s = sa^sb; e = ea−eb+B;
+       m = ((uint64_t)ma&lt;&lt;23) / mb;
+       if (!(m&gt;&gt;23)) { m&lt;&lt;=1; e--; }
+add/   if |a| &lt; |b|: swap  /* (e,m) */
+sub    d = ea−eb; mb = d&gt;24 ? 0 : mb&gt;&gt;d;
+       m = sa==sb ? ma+mb : ma−mb;
+       s = sa; e = ea; m == 0 → 0;
+       if (m&gt;&gt;24) { m&gt;&gt;=1; e++; } /*carry*/
+       while (!(m&gt;&gt;23)) { m&lt;&lt;=1; e--; }
+cmp    signs, then (e,m); IEEE: as ints
+neg    x ^ 0x80000000; abs x &amp; 0x7FFFFFFF
+round  keep guard/round/sticky bits →
+       nearest even (lib); own fmt: trunc
+own    no hidden bit, m ∈ [½,1), top bit 30
+fmt    mul ∈ [¼,1): bit30=0 → m&lt;&lt;=1, e−−
+       add ∈ [½,2): carry → m&gt;&gt;=1, e++</pre>
+Nearly-equal subtraction cancels top bits = <b>loss of significance</b> (the while loop shifts in zeros, not information).</div>
 <p><b>Why slow on or1300</b>: <span class="hl">no FPU</span> ⇒ every op = software library call (<code>__addsf3</code> 2.7 KB, <code>__mulsf3</code> 1.5 KB, <code>__ltsf2</code>): unpack fields, restore hidden 1, check NaN/∞/denormals, normalise, round-to-nearest-even, repack ≈ dozens of int instrs; ~8 calls per Mandelbrot iteration. Fixed mul = 1 multiply + 1 shift.</p>
 <h3>Own float (PW2 myflpt — Jeremy’s 2.3)</h3>
 <table><tr><th>31</th><th>30 … 8</th><th>7 … 0</th></tr><tr><td>sign</td><td>magnitude, bit 30 = 1 ⇒ 0.5 ≤ m &lt; 1 (no hidden bit)</td><td>exp, <b>excess-250</b></td></tr></table>
@@ -200,31 +240,18 @@ if (xx + yy &gt;= (4 &lt;&lt; 24)) break;</pre>
 <tr><td>−2.0</td><td>FE00_0000</td><td>— / C000_0000</td><td>C000_00FC</td><td>C000_0000</td></tr>
 <tr><td>3.0</td><td>0300_0000</td><td>— / 6000_0000</td><td>6000_00FC</td><td>4040_0000</td></tr>
 <tr><td>0.5</td><td>0080_0000</td><td>4000_0000 / 1000_0000</td><td>4000_00FA</td><td>3F00_0000</td></tr></table>
-<div class="exam"><span class="t">2023 EXAM</span> Q2c myMult, layout: sign 31 · mantissa 30..7 (bit 30 = 0.5) · exp 6..0 excess-124 (PW2 version: mask 0x7FFFFF00, exp &amp;0xFF, BIAS 250).
-<pre>myFloat myMult(myFloat a, myFloat b) {
-  uint32_t ma = a &amp; 0x7FFFFF80;
-  uint32_t mb = b &amp; 0x7FFFFF80;
-  if (!ma || !mb) return 0;           /* zero */
-  uint32_t s = (a ^ b) &amp; 0x80000000;  /* XOR */
-  int32_t e = (a &amp; 0x7F) + (b &amp; 0x7F)
-              - 124;            /* add, −1 bias */
-  uint32_t m = (uint32_t)
-    (((uint64_t)ma * mb) &gt;&gt; 31); /* [.25,1) */
-  if (!(m &amp; 0x40000000)) { m &lt;&lt;= 1; e--; }
-  return s | (m &amp; 0x7FFFFF80) | (e &amp; 0x7F);
-}                                  /* ≤ 1 shift */</pre></div>
+<div class="exam"><span class="t">2023 EXAM</span> Q2c myMult, layout: sign 31 · mantissa 30..7 (bit 30 = 0.5) · exp 6..0 excess-124 (PW2 version: mask 0x7FFFFF00, exp &amp;0xFF, BIAS 250). Code = “own fmt” mul above: <code>ma=a&amp;0x7FFFFF80</code>, zero → 0, <code>s=(a^b)&amp;0x80000000</code>, <code>e=(a&amp;0x7F)+(b&amp;0x7F)−124</code>, <code>m=((uint64_t)ma*mb)&gt;&gt;31</code>, <code>if(!(m&amp;0x40000000)){m&lt;&lt;=1;e--;}</code>, <code>return s|(m&amp;0x7FFFFF80)|(e&amp;0x7F)</code>.</div>
 <p><b>When which</b>: fixed if range known beforehand (DSP after normalisation, Mandelbrot via escape) — 1–2 int instrs/op. Float if dynamic range needed (deep zoom); write your own if library generality is wasted, and inline it.</p>
 
 <h2>10 Mandelbrot &amp; graphics (PW2)</h2>
 <p>z₀ = 0, z<sub>n+1</sub> = z<sub>n</sub>² + c: <b>x ← x² − y² + c<sub>x</sub>; y ← 2xy + c<sub>y</sub></b> → 3 mults (x², y², 2xy) + adds + 1 compare per iter; each iter depends on the previous (a pixel can’t be parallelised; pixels can). Escape when x²+y² ≥ 4 (|z| &gt; 2, no sqrt) or n = n<sub>max</sub> (then “inside”; higher n<sub>max</sub> = finer edge, slower). c=(1,0): 0,1,2,5,26 escapes; c=(−1,0): 0,−1,0,−1 bounded. Pixel (i,k) → c = (c<sub>x0</sub>+iδ, c<sub>y0</sub>+kδ), same δ both axes (no distortion). View c<sub>x</sub> −2.5…1, c<sub>y</sub> −1.75…1.75. <b>Purpose</b>: pure-arithmetic workload to compare number formats: cost (cycles) vs quality (precision).</p>
-<p>Colourings: B/W (black = reached n<sub>max</sub>) · checkerboard (n parity) · grayscale (n/n<sub>max</sub>) · colour (3 MSB of n → R,G,B channels, rest brightness).</p>
 <table><tr><th>PW2 512², n<sub>max</sub> 64, 59.4 MHz</th><th>time</th><th>vs fixed</th><th>cyc/iter</th></tr>
 <tr><td>float (library)</td><td>90.98 s</td><td>9.8×</td><td>≈ 1400</td></tr>
 <tr><td>own float</td><td>60.73 s</td><td>6.5×</td><td>≈ 900</td></tr>
 <tr><td>fixed Q8.24</td><td>9.29 s</td><td>1×</td><td>≈ 140</td></tr></table>
 <p><b>Ranking: fixed &gt; own float (1.5× lib) &gt; library float.</b> Fixed wins even vs own float: no normalisation, no exponent handling, no clz; mul = one 64-bit product + shift, add = 1 instr.</p>
 <table><tr><th>15 14 13 12 11</th><th>10 9 8 7 6 5</th><th>4 3 2 1 0</th></tr><tr><td>R (5)</td><td>G (6)</td><td>B (5)</td></tr></table>
-<p><b>RGB565</b> = 16-bit compromise (3-bit 8 colours → 12-bit web → 24-bit cameras → 30-bit HDMI; none fits byte/short/word). Green gets 6 bits: eye most sensitive. <code>pix = (r&lt;&lt;11)|(g&lt;&lt;5)|b</code>. Red 0xF800 · green 0x07E0 · blue 0x001F · white 0xFFFF. Grey: same luminance → g = r&lt;&lt;1 (green LSB 0).</p>
+<p><b>RGB565</b> = 16-bit compromise Green gets 6 bits: eye most sensitive. <code>pix = (r&lt;&lt;11)|(g&lt;&lt;5)|b</code>. Red 0xF800 · green 0x07E0 · blue 0x001F · white 0xFFFF. Grey: same luminance → g = r&lt;&lt;1 (green LSB 0).</p>
 <p><b>Frame buffer</b> = ordinary array in SDRAM <code>uint16_t fb[512*512]</code> = 512 KB ≫ D$. VGA controller reads it with its <b>own DMA</b>, one line per uninterruptible burst of 512·2/4 = <b>256 words</b>. Reset doesn’t clear SDRAM (old picture visible).</p>
 <table><tr><th>VGA @0x5000_0020</th><th>reg</th></tr>
 <tr><td>+0x0 vga[0] r/w</td><td>width [0..512]</td></tr><tr><td>+0x4 vga[1] r/w</td><td>height [0..720]</td></tr><tr><td>+0x8 vga[2] r</td><td>colour mode (fixed 1 = RGB565)</td></tr><tr><td>+0xC vga[3] r/w</td><td>frame-buffer start address</td></tr></table>
@@ -253,7 +280,6 @@ perf_start(); draw_fractal(...); perf_stop();
 perf_print_cycles(PERF_COUNTER_RUNTIME, "rt");
 perf_print_time(PERF_COUNTER_RUNTIME, "rt");
 perf_memdist_set(N); /* 1 SDRAM cyc = N CPU */</pre>
-<p class="mute">Other masks: EXECUTED_INSTRUCTIONS, BRANCH_PENALTY, DCACHE_MISS, DCACHE_WRITE_BACK… D$ misses of draw_fractal ≈ 2<sup>19</sup>/2<sup>5</sup> = 16 384 (PW6: 16 386).</p>
 <div class="box"><b>PW3 (memdist 0)</b>: fetches 518 739 429 · I$ misses 34 · wasted 9.08 M · bus idle 379.1 M · runtime 527.82 M. <b>fetches + wasted = runtime</b> (±1 cycle): every cycle delivers an instr or is wasted (≈ 1.7 % wasted). 34 misses: code fits the 8 KB I$ → each line misses once (compulsory). <b>Misses ∝ code size, fetches ∝ work</b> (512×512×up to 64 iters).</div>
 <table><tr><th>memdist</th><th class="n">stall</th><th class="n">bus idle</th><th class="n">runtime</th><th class="n">Δ</th></tr>
 <tr><td>0</td><td class="n">9.07 M</td><td class="n">379.1 M</td><td class="n">527.8 M</td><td class="n">–</td></tr>
@@ -261,24 +287,17 @@ perf_memdist_set(N); /* 1 SDRAM cyc = N CPU */</pre>
 <tr><td>25</td><td class="n">46.79 M</td><td class="n">217.3 M</td><td class="n">565.5 M</td><td class="n">+7 %</td></tr>
 <tr><td>63</td><td class="n">197.40 M</td><td class="n">203.6 M</td><td class="n">716.1 M</td><td class="n">+36 %</td></tr></table>
 <p>Fetches &amp; I$ misses unchanged ⇒ same instrs; <b>Δruntime = Δstalls</b> (0→25: +37.7 M both; 0→63: +188 M). Cause: 512 KB frame = 64× the 8 KB D$ → pixel writes go to SDRAM + VGA reads FB in 256-word bursts the CPU waits behind; slower SDRAM → longer transfers → more stalls, bus busier (idle 379 → 204 M).</p>
-<p><b>“Bus occupied 63.2 s of 83 s” vs “CPU stalled 70.3 s”</b> not contradictory: bus can carry an I$ refill while CPU stalls; CPU can stall waiting for the bus (VGA burst). Different quantities, overlaps.</p>
 <div class="exam"><span class="t">2023 EXAM</span> Q3: f1 12 365 · f2 865 312 · f3 71 392 · main 1 123 · total 950 192. f3 ×8 → 8 924; f2 −2 % → 848 006. New total = 950 192 − 62 468 − 17 306 = <b>870 418</b> ⇒ S = 950 192/870 418 = <b>1.09</b> (9 %: f3 was 7.5 %). f2 faster untouched: smaller f3 evicts less of f2’s code/data (fewer conflict misses, less thrashing) + occupies the bus less ⇒ f2 waits less. <b>Speed-up = old/new, never the sum of per-function factors.</b></div>
 
 <h2>12 Memories (L5)</h2>
-<p><b>SRAM</b>: flip-flops/latches + muxes; volatile, <b>random at power-up</b>. 2D array: 256×1 = 16×16, high 4 address bits → row, low 4 → column. Active-low <code>cs_n, we_n, oe_n</code>; read: cs 0, we 1, oe 0. IS61LV25616AL: t<sub>RC</sub> ≥ 10 ns, t<sub>AA</sub> ≤ 10 ns, t<sub>WC</sub> ≥ 10 ns; write needs address setup/hold (t<sub>SA</sub>, t<sub>HA</sub>) around we_n, min we_n pulse t<sub>PWE</sub>, data setup/hold t<sub>SD</sub>/t<sub>HD</sub> at we_n rising edge. <b>SSRAM</b> = SRAM with input flip-flops (synchronous); off-chip one bidirectional data bus, on-chip separate R/W buses. Cell 6T (push-pull, low energy) or 4T (more energy) ⇒ big.</p>
+<p><b>SRAM</b>: flip-flops/latches + muxes; volatile, <b>random at power-up</b>. 2D array: 256×1 = 16×16, high 4 address bits → row, low 4 → column. Active-low <code>cs_n, we_n, oe_n</code>; read: cs 0, we 1, oe 0. <b>SSRAM</b> = SRAM with input flip-flops (synchronous); off-chip one bidirectional data bus, on-chip separate R/W buses. Cell 6T (push-pull, low energy) or 4T (more energy) ⇒ big.</p>
 <p><b>DRAM</b>: 1 transistor + 1 capacitor, dense, needs memory process. Address in 2 halves on the same pins: <b>row (RAS) then column (CAS)</b> → half the pins. <b>Read</b>: precharge bit lines to V<sub>CC</sub>/2 → RAS activates word line → sense amp latches whole row → CAS selects word → write row back (<b>read is destructive</b>) → close row. <b>Write</b>: RAS → drive bit lines (CAS + write) → release CAS → RAS (order matters). <b>Refresh</b> = read without CAS (capacitors leak).</p>
-<p><b>SDRAM</b>: synchronous DRAM, commands on cs/ras/cas/we: activate, read, write, precharge, refresh, set mode, burst stop; 4 banks; <b>bursts</b>: open row → 1 word/clock. Course chip <b>ISSI IS42VM16160K</b>: 8192 rows × 512 cols × 16 bit × 4 banks = 256 Mibit = <b>32 MiB</b>; CL = 3; t<sub>RCD</sub> = 20 ns; t<sub>RP</sub> 20 ns, t<sub>RFC</sub> 70 ns; bursts 1/2/4/8/page; start-up 100 µs + 2 refreshes; 1 refresh / 15.625 µs.</p>
+<p><b>SDRAM</b>: synchronous DRAM, commands on cs/ras/cas/we: activate, read, write, precharge, refresh, set mode, burst stop; 4 banks; <b>bursts</b>: open row → 1 word/clock. Course chip: 32 MiB, 16-bit, CL = 3, t<sub>RCD</sub> = t<sub>RP</sub> = 20 ns, 1 refresh / 15.6 µs.</p>
 <table><tr><th>cycle</th><th>0</th><th>1 2</th><th>3</th><th>4 5</th><th>6</th><th>7</th><th>…</th><th>5+n</th><th>6+n</th></tr>
 <tr><td>cmd</td><td>RAS</td><td></td><td>CAS</td><td></td><td></td><td></td><td></td><td></td><td>PRC</td></tr>
 <tr><td>data</td><td></td><td></td><td></td><td></td><td>D0</td><td>D1</td><td>…</td><td>D<sub>n−1</sub></td><td></td></tr></table>
 <p><span class="hl">burst of n transfers = t<sub>RCD</sub> 3 + CL 3 + n (+1 PRC)</span>. Transfers = line bytes / bus width bytes. 32 B on 16-bit = 16 → 3+3+16+1 = 23 (22 if PRC not counted — state it). 2023 diagram burst 5: D0..D4 at 6..10, PRC 11. L7: 64 B line byte-wise 64×7 = 448 vs burst 7+31 = <b>38 (×11.8)</b> ⇒ why lines exist. Smaller = faster; SSRAM ≤ ~16 MiB (logic process); SDRAM huge (memory process); processor–memory gap grows ⇒ ch. 13–19.</p>
 <p><b>Non-volatile</b>: floating-gate MOSFET (charge by tunnelling ~12 V → conducts or not); SLC 1 bit/cell, MLC/TLC/QLC more. <b>EEPROM</b>: byte-programmable, small, slow, parameters (I²C/on chip). <b>OTPROM</b>: fuses burned once (MAC, keys, product IDs). <b>Flash</b>: denser; parallel (firmware in SoC) or serial (SPI, QSPI as SD cards, I²C); read like SRAM; <span class="red">write only turns 1→0</span>: 11101101 then 10010011 → <b>10000001</b> (AND) ⇒ <b>erase first</b> (→ 0xFF) by whole blocks. S25FL132K: sector 4 KB 30 ms · block 64 KB 150 ms · chip 4 MB 128 s · page program 256 B 700 µs ⇒ updates/settings saves block ms–s; BIOS *e/*f visibly slow.</p>
-<table><tr><th>memory</th><th>cell</th><th>volatile</th><th>trait</th><th>use</th></tr>
-<tr><td>SRAM/SSRAM</td><td>6T/4T FF</td><td>yes</td><td>fast, big area</td><td>caches, SPM</td></tr>
-<tr><td>(S)DRAM</td><td>1T+1C</td><td>yes</td><td>dense, refresh, bursts</td><td>main memory</td></tr>
-<tr><td>EEPROM</td><td>float. gate</td><td>no</td><td>byte write, slow</td><td>parameters</td></tr>
-<tr><td>OTPROM</td><td>fuse</td><td>no</td><td>write once</td><td>MAC, keys</td></tr>
-<tr><td>Flash</td><td>float. gate</td><td>no</td><td>block erase</td><td>firmware</td></tr></table>
 </div></section>
 <section class="page">
 <header><h1>CS-473 SPSOC · 3/4</h1><div class="topics">Caches · Scratch-pad · PW4 patterns · BIOS &amp; crt0 · Exceptions &amp; system calls (PW3) · Build workflow</div><div class="meta"></div></header>

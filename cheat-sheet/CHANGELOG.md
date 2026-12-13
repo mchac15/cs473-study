@@ -2,3 +2,9 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-13 · §8/§9: added the green pseudocode boxes, at the student's request.
+  - **Fixed point:** convert, add/sub/align, cmp/neg/abs, ×÷2ⁿ, mul with rounding and mixed formats, div, MAC, overflow/saturation.
+  - **Floating point:** unpack/pack, mul, div, add/sub with alignment, carry and cancellation, cmp, neg/abs, rounding, own-format variant.
+  - Page 2 resized (`.dense2`: 6.5 pt body, 5.7 pt code, tighter boxes).
+  - Replaced by the boxes: the fixed-point multiply snippet, the Q8.24 product table, the prose float add/mul/div plus the decimal check, and the 2023 myMult listing (the exam box now gives it inline and points to the "own fmt" lines).
+  - Removed for space: the colouring schemes, the RGB565 history, the SRAM ns timings, the "other perf masks" line, the memories summary table (it repeated the paragraph), the bus-occupied vs CPU-stalled aside, and the SDRAM chip geometry (CL, t<sub>RCD</sub>/t<sub>RP</sub> and refresh kept).
