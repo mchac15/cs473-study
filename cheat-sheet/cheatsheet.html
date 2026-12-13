@@ -175,25 +175,24 @@ myTest: l.jr r9      # return to caller
 <li><b>mul</b>: Qa.b × Qc.d = <b>Q(a+c).(b+d)</b> → needs 64 bit; back to Qm.f: <b>&gt;&gt; f</b> (drops f LSBs; top m bits must be pure sign → range check).</li>
 <li><b>Q change</b> Qa.b → Qa’.b’: shift by b’−b (signed right shift = arithmetic).</li>
 <li><b>No overflow detection</b> (3+6 in Q4.4 → 1001.0000 = −7, silently). Only protection: range argument + 64-bit products. Underflow → 0 (ok).</li></ul>
-<div class="new"><span class="t">Fixed-point ops — pseudocode</span> (int32_t raw, f fraction bits, int64_t intermediates)
-<pre>to_fx(v) = (int32_t)round(v·2^f)
-to_real(x) = x / 2^f
-add/sub  r = a ± b        /* same Qm.f */
-align    Qa.b→Qa.c: c&gt;b ? x&lt;&lt;(c−b)
-                        : x&gt;&gt;(b−c)  /* arith */
-cmp/neg  int compare; −x; x&lt;0 ? −x : x
-×÷ 2^n   x&lt;&lt;n, x&gt;&gt;n; ×int k: x*k
-mul      p = (int64_t)a * b;  /* Q2m.2f */
-         r = (int32_t)((p + (1LL&lt;&lt;(f−1)))
-                       &gt;&gt; f); /* rounded */
-         /* no "+…" = truncate; mixed
-            Qa.b×Qc.d → &gt;&gt; (b+d−f_out) */
-div      r = (int32_t)
-             (((int64_t)a &lt;&lt; f) / b);
-MAC      int64_t acc += (int64_t)a*b;
-         r = acc &gt;&gt; f;         /* once */
-overflow not flagged → range argument,
-         or saturate p to INT32_MIN/MAX</pre>
+<div class="new"><span class="t">Fixed-point add / mul in C</span> (Qm.F in int32_t, int64_t intermediates)
+<pre>typedef int32_t fx;          /* Qm.F */
+#define F 24                 /* frac bits */
+fx fx_add(fx a, fx b) {      /* same Qm.F */
+  return a + b;              /* sub: a − b */
+}
+fx fx_mul(fx a, fx b) {
+  int64_t p = (int64_t)a * b; /* Q2m.2F */
+  return (fx)((p + (1LL &lt;&lt; (F-1))) &gt;&gt; F);
+}  /* drop "+ (1LL&lt;&lt;(F-1))" = truncate */
+/* div: (fx)(((int64_t)a &lt;&lt; F) / b)
+   to fx: (fx)lround(v * (1 &lt;&lt; F))
+   mixed add Qa.b + Qa.c: align first
+     b&lt;c ? x &lt;&lt; (c-b) : x &gt;&gt; (b-c)
+   mixed mul Qa.b×Qc.d → .e: &gt;&gt; (b+d-e)
+   MAC: int64_t acc += (int64_t)a*b;
+        result = acc &gt;&gt; F (once)
+   &gt;&gt; on signed = arithmetic (gcc)   */</pre>
 <b>Without the int64_t cast</b> the product keeps only its low 32 bits → integer part and sign lost. Q8.24×Q8.24 = Q16.48: &gt;&gt;24, keep low 32 → top 8 int bits lost (must be sign).</div>
 <p><b>Choosing m, f</b> (method the exam wants): (1) bound every variable &amp; intermediate; (2) m = sign + ⌈log₂ max⌉; (3) all other bits to f; (4) products in 64 bit then shift back; (5) sums: guard bits (log₂ #terms) or wide accumulator.</p>
 <p><b>PW2 argument</b>: loop runs while |z|² &lt; 4, view |c| ≤ 2.5 ⇒ |z²+c| &lt; 6.5 ⇒ intermediates &lt; 6.5² = 42.25 &lt; 64 ⇒ 6 int bits enough; Q8.24 = 3× margin, δ = 3/512 exact (98 304 = 3·2<sup>15</sup> LSB), zoom 2<sup>15</sup> before δ hits 1 LSB.</p>
@@ -203,31 +202,50 @@ overflow not flagged → range argument,
 <p>Scientific notation in base 2: <b>mantissa × 2<sup>exp</sup></b>, normalise so one 1 before the point (5 = 101 = 1.01·2²; 0.375 = 0.011 = 1.1·2<sup>−2</sup>). Point “floats” ⇒ huge dynamic range.</p>
 <table><tr><th>31</th><th>30 … 23</th><th>22 … 0</th></tr><tr><td>s</td><td>exponent E, excess-127</td><td>fraction f (hidden 1 not stored)</td></tr></table>
 <p><b>IEEE-754 single</b>: v = (−1)<sup>s</sup>·(1 + f/2<sup>23</sup>)·2<sup>E−127</sup>, 1 ≤ m &lt; 2. 5.0 = 0 10000001 0100… = <b>0x40A00000</b> · 0.375 = 0 01111101 1000… = <b>0x3EC00000</b> · L3: <b>0x40490FDB</b>: E = 128 → 1.5708·2 = π.</p>
-<div class="new"><span class="t">Floating-point ops — pseudocode</span> (32 bit: s | E excess-B | M; IEEE B = 127, 23-bit M + hidden 1 → m ∈ [2²³, 2²⁴) = 1.M)
-<pre>unpack s = x&gt;&gt;31; e = (x&gt;&gt;23) &amp; 0xFF;
-       m = (x &amp; 0x7FFFFF) | 0x800000;
-       e == 0 → zero  /* no denormals */
-pack   e &lt;= 0 → s&lt;&lt;31  /* underflow 0 */
-       s&lt;&lt;31 | e&lt;&lt;23 | (m &amp; 0x7FFFFF)
-mul    s = sa^sb; e = ea+eb−B;
-       m = ((uint64_t)ma*mb) &gt;&gt; 23;
-       if (m&gt;&gt;24) { m&gt;&gt;=1; e++; }
-div    s = sa^sb; e = ea−eb+B;
-       m = ((uint64_t)ma&lt;&lt;23) / mb;
-       if (!(m&gt;&gt;23)) { m&lt;&lt;=1; e--; }
-add/   if |a| &lt; |b|: swap  /* (e,m) */
-sub    d = ea−eb; mb = d&gt;24 ? 0 : mb&gt;&gt;d;
-       m = sa==sb ? ma+mb : ma−mb;
-       s = sa; e = ea; m == 0 → 0;
-       if (m&gt;&gt;24) { m&gt;&gt;=1; e++; } /*carry*/
-       while (!(m&gt;&gt;23)) { m&lt;&lt;=1; e--; }
-cmp    signs, then (e,m); IEEE: as ints
-neg    x ^ 0x80000000; abs x &amp; 0x7FFFFFFF
-round  keep guard/round/sticky bits →
-       nearest even (lib); own fmt: trunc
-own    no hidden bit, m ∈ [½,1), top bit 30
-fmt    mul ∈ [¼,1): bit30=0 → m&lt;&lt;=1, e−−
-       add ∈ [½,2): carry → m&gt;&gt;=1, e++</pre>
+<div class="new"><span class="t">Floating-point add / mul in C</span> (own format: sign 31 · mantissa top bit 30 = ½, no hidden bit · exponent low bits, excess-B)
+<pre>#define MM 0x7FFFFF00u /* 2023: 0x7FFFFF80 */
+#define EM 0xFFu       /* 2023: 0x7F       */
+#define B  250         /* 2023: 124        */
+#define S  0x80000000u
+uint32_t f_mul(uint32_t a, uint32_t b) {
+  uint32_t ma = a &amp; MM, mb = b &amp; MM;
+  if (!ma || !mb) return 0;          /* 0 */
+  uint32_t s = (a ^ b) &amp; S;          /* XOR */
+  int32_t e = (int32_t)(a &amp; EM)
+            + (int32_t)(b &amp; EM) - B;
+  uint32_t m = (uint32_t)
+    (((uint64_t)ma * mb) &gt;&gt; 31); /* [¼,1) */
+  if (!(m &amp; 0x40000000u)) { m &lt;&lt;= 1; e--; }
+  return s | (m &amp; MM) | ((uint32_t)e &amp; EM);
+}
+uint32_t f_add(uint32_t a, uint32_t b) {
+  uint32_t ma = a &amp; MM, mb = b &amp; MM, t;
+  if (!ma) return b;
+  if (!mb) return a;
+  int32_t ea = a &amp; EM, eb = b &amp; EM, u;
+  if (ea &lt; eb || (ea == eb &amp;&amp; ma &lt; mb)) {
+    t = a;  a = b;   b = t;   /* |a|≥|b| */
+    t = ma; ma = mb; mb = t;
+    u = ea; ea = eb; eb = u; }
+  uint32_t d = ea - eb, m;
+  mb = d &gt; 31 ? 0 : mb &gt;&gt; d; /* align R */
+  if (!((a ^ b) &amp; S)) {      /* same sign */
+    m = ma + mb;
+    if (m &amp; S) { m &gt;&gt;= 1; ea++; } /* carry */
+  } else {                   /* subtract */
+    m = ma - mb;
+    if (!m) return 0;
+    while (!(m &amp; 0x40000000u)) {
+      m &lt;&lt;= 1; ea--; }     /* cancellation */
+  }
+  return (a &amp; S) | (m &amp; MM)
+       | ((uint32_t)ea &amp; EM);
+}
+/* IEEE single: e=(x&gt;&gt;23)&amp;0xFF, B 127,
+   m=(x&amp;0x7FFFFF)|0x800000 (hidden 1);
+   mul: m=(ma*mb)&gt;&gt;23, if (m&gt;&gt;24) m&gt;&gt;=1,e++
+   pack s|e&lt;&lt;23|(m&amp;0x7FFFFF); lib rounds
+   no exp overflow check: PW2 fmt |v|&lt;32 */</pre>
 Nearly-equal subtraction cancels top bits = <b>loss of significance</b> (the while loop shifts in zeros, not information).</div>
 <p><b>Why slow on or1300</b>: <span class="hl">no FPU</span> ⇒ every op = software library call (<code>__addsf3</code> 2.7 KB, <code>__mulsf3</code> 1.5 KB, <code>__ltsf2</code>): unpack fields, restore hidden 1, check NaN/∞/denormals, normalise, round-to-nearest-even, repack ≈ dozens of int instrs; ~8 calls per Mandelbrot iteration. Fixed mul = 1 multiply + 1 shift.</p>
 <h3>Own float (PW2 myflpt — Jeremy’s 2.3)</h3>
