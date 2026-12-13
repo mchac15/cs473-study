@@ -2,6 +2,7 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-13 · §8 red 2023 box (Q2a) **corrected**: ±4 is inclusive, so x, y are Q4.28, b Q1.31, the product/accumulator Q5.59, and the return is &gt;&gt; 31 → Q4.28. Q3.29 only with the stated assumption that +4.0 never occurs. The student spotted it.
 - 2026-12-13 · §8/§9: added the green pseudocode boxes, at the student's request.
   - **Fixed point:** convert, add/sub/align, cmp/neg/abs, ×÷2ⁿ, mul with rounding and mixed formats, div, MAC, overflow/saturation.
   - **Floating point:** unpack/pack, mul, div, add/sub with alignment, carry and cancellation, cmp, neg/abs, rounding, own-format variant.

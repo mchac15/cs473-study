@@ -20,10 +20,11 @@ Counter-case: when both masters need the bus, the system behaves as Von Neumann.
 ## Q2 Number formats (7)
 
 **(a) 2 pt.**
-- x (sensorData): **Q3.29**, because |x| ≤ 4 needs a sign bit + 2 bits. Strictly, +4.0 is not representable (max 4 − 2⁻²⁹); if it must be exact, use Q4.28.
-- b (coefficients): **Q1.31**, because |b| < 1.
-- result (accumulator): **Q4.60 in 64 bit**, because Q3.29 × Q1.31 = Q4.60. Partial sums may wrap, but two's-complement wrap cancels when the final |y| ≤ 4.
-- return y: **Q3.29**, obtained as `(int32_t)(acc >> 31)`.
+*(Corrected 2026-12-13 after the student pointed it out: ±4 is inclusive.)*
+- x (sensorData): **Q4.28**. −4 ≤ x ≤ 4 includes +4.0, and Q3.29 covers only [−4, 4) (max 4 − 2⁻²⁹), so a sign bit + 3 integer bits are needed. Q3.29 is acceptable only if you state that +4.0 never occurs.
+- b (coefficients): **Q1.31**, because |b| < 1 (bound excluded).
+- result (accumulator): **Q5.59 in 64 bit**, because Q4.28 × Q1.31 = Q5.59 (Q4.60 if you chose Q3.29). Partial sums may wrap, but two's-complement wrap cancels when the final |y| ≤ 4.
+- return y: **Q4.28**, obtained as `(int32_t)(acc >> 31)` (59 − 28 = 31).
 
 Alternative: shift each product right by 31 and accumulate in 32-bit Q3.29. This is cheaper but loses precision. *(L3, PW2)*
 

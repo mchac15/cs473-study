@@ -61,7 +61,7 @@ a{color:var(--accent)}
   <table aria-label="Points per question"><tr><th>Question</th><th>Topic</th><th>Points</th></tr>
     <tr><td>1</td><td>Theory</td><td>7</td></tr><tr><td>2</td><td>Number formats</td><td>7</td></tr>
     <tr><td>3</td><td>Hot spots</td><td>5</td></tr><tr><td>4</td><td>Back of the envelope</td><td>11</td></tr></table>
-  <p>Matches every value in the red “2023 EXAM” boxes of your cheat sheet. Where the statement leaves a choice, the main answer states the assumption and the orange box gives the alternative values. In the exam, write your assumption down: that is what earns the points.</p>
+  <p>Matches the red “2023 EXAM” boxes of your cheat sheet (Q2a corrected on both, see the notes at the end). Where the statement leaves a choice, the main answer states the assumption and the orange box gives the alternative values. In the exam, write your assumption down: that is what earns the points.</p>
   <nav aria-label="Questions"><a href="#q1">Q1 Theory</a><a href="#q2">Q2 Number formats</a><a href="#q3">Q3 Hot spots</a><a href="#q4">Q4 Back of the envelope</a></nav>
 </section>
 
@@ -90,9 +90,9 @@ a{color:var(--accent)}
 
 <section class="q" id="q2"><h2>Question 2 · Number formats<span>7 points</span></h2>
 <div class="part"><div class="lab">(a)<small>2 pts</small></div><div>
-  <div class="ans">x: <b>Q3.29</b> · b: <b>Q1.31</b> · accumulator: <b>Q4.60 in 64 bit</b> · returned y: <b>Q3.29</b> via <code>(int32_t)(acc &gt;&gt; 31)</code></div>
-  <div class="work"><ul><li>|x| ≤ 4 needs sign + 2 integer bits → Q3.29.</li><li>|b| &lt; 1 → Q1.31.</li><li>Q3.29 × Q1.31 = Q4.60, accumulated in 64 bits. Partial sums may wrap, but two’s-complement wrap cancels when the final |y| ≤ 4.</li></ul></div>
-  <div class="alt">Strictly, +4.0 is not representable in Q3.29 (its maximum is 4 − 2⁻²⁹). If +4.0 must be exact, use Q4.28 and say so. A cheaper alternative: shift each product by 31 and accumulate in 32-bit Q3.29, losing precision.</div>
+  <div class="ans">x: <b>Q4.28</b> · b: <b>Q1.31</b> · accumulator: <b>Q5.59 in 64 bit</b> · returned y: <b>Q4.28</b> via <code>(int32_t)(acc &gt;&gt; 31)</code></div>
+  <div class="work"><ul><li>−4 ≤ x, y ≤ 4 <b>includes +4.0</b>. Qm.f covers [−2<sup>m−1</sup>, 2<sup>m−1</sup>), so Q3.29 stops at 4 − 2⁻²⁹ and the bit pattern for +4.0 wraps to −4.0. You need sign + 3 integer bits: Q4.28.</li><li>|b| &lt; 1, bound excluded → Q1.31.</li><li>Q4.28 × Q1.31 = Q5.59, accumulated in 64 bits; return &gt;&gt; (59 − 28) = 31. Partial sums may wrap, but two’s-complement wrap cancels when the final |y| ≤ 4.</li></ul></div>
+  <div class="alt">Acceptable only with a stated assumption: Q3.29 (one more fraction bit) if you write that +4.0 itself never occurs; then the product is Q4.60 and the return is again &gt;&gt; 31. A cheaper alternative: shift each product right by 31 and accumulate in 32 bits, losing precision.</div>
   <div class="src">L3, PW2</div></div></div>
 <div class="part"><div class="lab">(b)<small>2 pts</small></div><div>
   <div class="ans">They are called <code>length</code> times in the hot loop, and <b>the call overhead is as large as the work</b>. Inlining removes it.</div>
@@ -158,6 +158,7 @@ a{color:var(--accent)}
 
 <section class="notes" aria-labelledby="n"><h2 id="n">Notes vs your cheat sheet</h2>
 <ul><li>Every value matches the red “2023 EXAM” boxes.</li>
+<li>Q2a: <b>corrected 13.12.</b> Because ±4 is included, the main answer is Q4.28 for x and y (Q5.59 accumulator); Q3.29 only with the stated assumption that +4.0 never occurs. The cheat sheet’s red box now gives the same order.</li>
 <li>Q2c: the cheat sheet normalises the other way round (shift by 31, then shift left if bit 30 = 0). Both are correct. The version above follows the exam’s hint.</li>
 <li>Q1b: the exam’s “data-coherence” matches the L1 pipeline example (forwarding); the cheat sheet’s §2 leans on the cache/DMA view. Give both.</li></ul></section>
 </main>
