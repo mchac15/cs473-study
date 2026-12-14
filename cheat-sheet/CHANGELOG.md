@@ -2,6 +2,26 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-14 · **restructure from the student's annotated PDF** (Corrections-CheatSheet.pdf: 8 comments, 8 crosses):
+  - **New source + build**: `src/cheatsheet.src.html` + `build.py` (automatic A4 pagination); `cheatsheet.html` is now generated.
+  - **Five parts**: Theory · Exam questions &amp; recurring exercises · Code · Numbers, constants &amp; registers · Glossary.
+  - **Merged and deduplicated**: pages 5–7 and Atilla's page folded into the topic sections, green/blue origin colours removed.
+  - **Removed (crossed out)**:
+    - How to score; the embedded/SoC definition; Board blocks; the pointer examples; utoa;
+    - the counting-misses recipe; the PW4 patterns table; the alignment test code; the hands-on workflow;
+    - the -O flag table; the exam-day checklist; the OR1K hi/lo block; caches in plain words;
+    - page 7 column 1 (PW2 port … PW7 Q7).
+  - **From the comments**:
+    - fixed-point C now saturates on overflow;
+    - high-level algorithm steps for fixed/float add and mul;
+    - all 2023 answers in the exam part (+ new Q1b/Q1d box);
+    - units/constants in their own part;
+    - -O levels explained (what each does);
+    - subroutine/coroutine row in the comparison table;
+    - worked race schedule (semaphore);
+    - glossary trimmed to non-obvious terms.
+  - **Duplicates dropped**: old delay-slot paragraph (in flushing), the second function-vs-exception text, the second master/slave and PIO texts, the ISR template (= recipes 1–2), lines-touched (= recipe 3), the separate Q4c box (in Q4).
+  - Result: 8 pages, no overflow.
 - 2026-12-14 · **page 7 "PW gap-fill"** (green): the PW handouts checked against pages 1–6.
   - **Added:**
     - PW2 port checklist (prototypes / function-pointer typedef, untouched colour functions, constants, grading weights);

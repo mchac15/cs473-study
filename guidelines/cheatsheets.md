@@ -2,25 +2,24 @@
 
 ## Files
 
-- `cheat-sheet/cheatsheet.html`: **editable source** (the thing you edit).
-- `cheat-sheet/CS-473 Final Cheatsheet.pdf`: rendered output (the thing printed for the exam).
+- `cheat-sheet/src/cheatsheet.src.html`: **the editable source** (since 2026-12-14). Content in
+  reading order inside `<main id="flow">`, in five parts, each started by
+  `<div class="part" data-title="…">` on a new page:
+  **Theory** (by lecture/PW topic) · **Exam questions &amp; recurring exercises** (all 2023
+  answers in dashed red `.exam` boxes + recipes) · **Code** (all C/asm) · **Numbers, constants
+  &amp; registers** (units, memory map, register maps, vectors, measurement tables) ·
+  **Glossary** (non-obvious terms only). Put new content in the part it belongs to: exam answers
+  never in Theory, code never in Theory, numbers/tables of values in Constants.
+- `cheat-sheet/build.py`: run `python3 cheat-sheet/build.py`. The source's own script packs the
+  blocks into A4 pages of 3 columns (headings stay with the next block); the build captures
+  the result as `cheat-sheet/cheatsheet.html` (generated, don't edit) and prints
+  `cheat-sheet/CS-473 Final Cheatsheet.pdf`. It prints `check: pages=N over=none` and fails if a
+  single block is taller than a column.
+- `cheat-sheet/CHANGELOG.md`: one entry per change. `CS-473 Final Cheatsheet EDIT.pdf`: Atilla's
+  2026-12-13 edit, already merged (kept for reference).
 
-`cheatsheet.html` exists since 2026-12-12. Each `<section class="page">` is exactly one A4
-sheet with 3 columns of fixed height. Overflow doesn't add a page: it spills into a hidden
-4th column. So after every edit, open the HTML in a browser (an overflowing page gets a red
-outline, and the title reads `CHECK … over=none` when everything fits) **and** check the
-page count of the printed PDF. Fonts: Liberation Sans Narrow / Nimbus Sans Narrow and
-Liberation Mono. Pages marked `.dense` use 6.8 pt. Don't go smaller than that. Cut content
-instead. Mark newly added content with `<div class="new">` until the student has seen it.
-
-Render and check:
-```
-chromium --headless --no-pdf-header-footer \
-  --print-to-pdf="cheat-sheet/CS-473 Final Cheatsheet.pdf" cheat-sheet/cheatsheet.html
-pdfinfo "cheat-sheet/CS-473 Final Cheatsheet.pdf" | grep Pages   # must be ≤ 4
-```
-Then look at every page (Read tool on the PDF) for overflow, clipped boxes or
-unreadable font sizes.
+Fonts: Liberation/Nimbus Sans Narrow 7 pt, Liberation Mono (code 5.8 pt). Don't go smaller:
+cut content instead. After a build, look at the changed pages (Read tool on the PDF).
 
 ## Hard constraints
 
