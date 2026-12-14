@@ -2,6 +2,11 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-14 · **2nd round of student corrections** (Corrections-CheatSheet.pdf.pdf: 3 comments, 6 crosses):
+  - **Moved to Constants** (K3): the OR1K instruction table and the ABI register table; Theory §3 keeps the calling convention + RAM layout.
+  - **Removed (crossed out)**: the Mandelbrot & graphics section · the own-float myflpt table + text · the PW1 line · "How to answer" · the fixed-point C comment block (conversion / mixed formats / MAC) · the clock + units paragraph and the laptop-vs-SoC table · the VGA register table.
+  - **Added**: "Why double buffering costs energy · general trade-offs (L9)" box, answering the student's question.
+  - **Layout**: parts now flow **sequentially** (a part = a dark banner, no page break) ⇒ **5 pages**, no overflow; to be condensed to 4 next.
 - 2026-12-14 · **restructure from the student's annotated PDF** (Corrections-CheatSheet.pdf: 8 comments, 8 crosses):
   - **New source + build**: `src/cheatsheet.src.html` + `build.py` (automatic A4 pagination); `cheatsheet.html` is now generated.
   - **Five parts**: Theory · Exam questions &amp; recurring exercises · Code · Numbers, constants &amp; registers · Glossary.
