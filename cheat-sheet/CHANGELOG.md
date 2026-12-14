@@ -2,6 +2,15 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-14 · **page 7 "PW gap-fill"** (green): the PW handouts checked against pages 1–6.
+  - **Added:**
+    - PW2 port checklist (prototypes / function-pointer typedef, untouched colour functions, constants, grading weights);
+    - PW3 what the questions check;
+    - PW4 Fig 2.2 (packed worse at DATALEN 29–31: straddling ids);
+    - PW5 §2.5 navigation with the zoom-to-centre formula, irq runtime, latency counter;
+    - PW6 program size from *i, line-buffer types, SPM layout next to the stack, expected outcomes;
+    - PW7 Q7 running flag (single vs dual core) and the handler contract.
+  - Inferred points are marked (inf.).
 - 2026-12-13 · **merged Atilla's "CS-473 Final Cheatsheet EDIT.pdf"** (an edit of the original PDF, not of cheatsheet.html):
   - **page 6** (blue) holds all of his new content: the OR1K assembly table, OR1K details plus the A–W glossary, caches in plain words, devices/base addresses/uncached, recipes 1–6, the tri-state buffer note, PW rules at a glance.
   - **Page 2** gets his corrections: 7 int bits incl. sign, zoom ≈ 2^16.6, 1 transfer/clock = bus width.
