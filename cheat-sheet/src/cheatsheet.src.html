@@ -27,13 +27,14 @@ p{margin:0 0 .7mm}
 b{font-weight:700}
 code,pre{font-family:"Liberation Mono","DejaVu Sans Mono",monospace;font-size:6.2pt}
 pre{font-size:5.8pt;background:var(--code);margin:.6mm 0 .9mm;padding:.8mm 1.1mm;white-space:pre-wrap;line-height:1.15;break-inside:avoid;border-left:1.2pt solid var(--bar)}
-table{border-collapse:collapse;width:100%;margin:.4mm 0 .9mm;break-inside:avoid;font-size:6.3pt}
+table{border-collapse:collapse;width:100%;margin:.4mm 0 .9mm;break-inside:auto;font-size:6.3pt}
 th,td{border:.4pt solid var(--rule);padding:.25mm .7mm;vertical-align:top;text-align:left;line-height:1.15}
 th{background:#e8eef0}
+tr{break-inside:avoid}
 td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
-.exam{border:.8pt dashed var(--exam);padding:.6mm 1mm;margin:.8mm 0 1mm;break-inside:avoid;background:#fff8f8}
+.exam{border:.8pt dashed var(--exam);padding:.6mm 1mm;margin:.8mm 0 1mm;break-inside:auto;background:#fff8f8}
 .exam .t{color:var(--exam);font-weight:700}
-.box{border:.6pt solid var(--bar);padding:.6mm 1mm;margin:.8mm 0 1mm;break-inside:avoid;background:#f3f8fa}
+.box{border:.6pt solid var(--bar);padding:.6mm 1mm;margin:.8mm 0 1mm;break-inside:auto;background:#f3f8fa}
 .box .t{font-weight:700;color:var(--bar)}
 .box pre{margin:.5mm 0}
 .gl{font-size:6.8pt;line-height:1.2}
@@ -78,8 +79,6 @@ sub,sup{font-size:70%;line-height:0}
 <p><b>volatile</b>: every access has an effect the compiler can’t see ⇒ never keep in register, never remove/merge/reorder. Use for device registers, variables shared with ISRs (<code>volatile int redraw</code>), <code>asm volatile</code> (else optimiser may delete an unused load). <span class="red">Does NOT bypass the data cache</span> (PW4 T4).</p>
 <p><b>Read a device register once</b> into a local, work on the copy (each read = new snapshot; read-and-clear registers return 0 the 2nd time). Bits: extract <code>(w&gt;&gt;pos)&amp;mask</code> · set <code>r|=m</code> · clear <code>r&amp;=~m</code> (read-modify-write). 2D arrays <b>row-major</b> in C: <code>&amp;m[i][j] = base + (i·N+j)·size</code> (column-major: Fortran/MATLAB) ⇒ last index in the inner loop.</p>
 <div class="box">A <b>device</b> = a block of 32-bit registers at a <b>base address</b>; register i at base + 4·i. C: <code>volatile uint32_t *dev = (uint32_t*)BASE; dev[i]</code>, every value through <code>swap_u32</code>. Asm: <code>l.movhi/l.ori</code> load the base (e.g. sensorBase), then <code>off(rX)</code> picks the register. Devices sit in the <b>uncached</b> region: every access goes over the bus and costs its full latency. Examples: switches 0x5000_0080 · SPM-DMA 0x5000_0040 · SPM 0xC000_0000 (8 KB). <b>Buffer</b> = a block of memory holding data in transit (DMA buffer, frame buffer, ping-pong A/B); a <b>tri-state buffer</b> is a gate (§19): enable on → passes 0/1, off → Z (lets go of the wire).</div>
-<h3>Struct layout / packing (PW4)</h3>
-<p>Field alignment = its size; struct alignment = strictest member; size rounded up to a multiple of it (trailing padding so <code>a[1].id</code> stays aligned). <code>{uint32_t id; char d[N];}</code> = 8 B for N = 1…4 unpacked; packed 4+N. <code>__attribute__((packed))</code>: no padding, align 1 ⇒ smaller, more items/line, fewer misses — but unaligned id read as 4×<code>l.lbz</code> + shifts/ORs (36 → ~50 instrs), i×5 needs shifts+adds, and an id straddling 2 lines = 2 misses. <code>aligned(64)</code> forces line alignment.</p>
 <h2>5 Fixed point Qm.f (L3, PW2)</h2>
 <p>An <b>integer with an imagined binary point</b>: m bits before (sign incl.), f after, m+f = 32. <b>value = raw / 2<sup>f</sup></b>, raw = round(v·2<sup>f</sup>), negative = two’s complement. Range <b>[−2<sup>m−1</sup>, 2<sup>m−1</sup>)</b>, resolution <b>2<sup>−f</sup></b>. Bits after the point weigh ½, ¼, ⅛… (2.5 in Q4.4 = 0010.1000 = raw 40). The compiler knows nothing: track it (<code>typedef int32_t fxpt_8_24; // Q8.24</code>).</p>
 <ul><li><b>add/sub</b>: same Qm.f → plain integer add. Different formats → shift one to align the points first.</li>
@@ -99,8 +98,6 @@ sub,sup{font-size:70%;line-height:0}
 <div class="box">On a <b>fixed system</b> (a given chip/PC) the architecture cannot be changed: caches, buses, memories are static. The only thing the programmer can influence and therefore measure is the <b>number of CPU cycles burned</b> by the software (performance counters = hardware counters of clock cycles, as in any i3/i5/i7). In <b>SoC design</b> hardware and software can both change ⇒ also measure hardware parameters: <b>bus occupation, CPU stall cycles, cache hit/miss ratio, cache thrashing latency</b> — to find out whether a hot spot is hardware or software.</div>
 <p>Fixed 15× faster than float (83 vs 1251 s) not only arithmetic: float binary <b>52.8 KiB</b> vs fixed <b>17.3 KiB</b> → float doesn’t fit the I$. Fixed stops improving at 2 KiB (loop fits; bigger I$ only costs area — memories expensive on ASIC). Float improves to 8 KiB. CPU waiting ~90 % → could lower the clock (energy). Two reasons float slower: <b>more work</b> (SW routines) + <b>more waiting</b> (I$ misses).</p>
 <p><b>SW profilers</b> (gprof inserts counters, valgrind/kcachegrind): time per function, not whether HW or SW limits; may not exist for the arch. <b>Limits</b>: representative data (untriggered code, corner case hammered: garbage in–garbage out); profile on target (compilers differ per target); function pointers blind the tool; other arch misses dynamic behaviour; VP must model everything; invisible IP cores → worst/typical/best-case models from earlier tape-outs. <b>HW perf counters</b> cost silicon → taped out for evaluation, removed in production (<code>performance_empty.v</code>).</p>
-<h3>or1300 counters</h3>
-<p>64-bit timestamp from reset · <b>8 programmable 64-bit event counters</b> · 64-bit <b>runtime</b> counter (cycles between perf_start/stop). A counter adds <b>1 per cycle where (events &amp; mask) ≠ 0</b> → counts <b>cycles (levels), not events</b>: a miss lasting 30 cycles adds 1 to a miss counter, 30 to a stall counter. Masks only while stopped; perf_start resets; wait ≥ 5 cycles after perf_stop (pipelined). <b>I$ miss → fetch inserts l.nop (not a stall)</b> ⇒ wasted = STALL | ICACHE_NOP_INSERTION.</p>
 <div class="box"><b>PW3 (memdist 0)</b>: fetches 518 739 429 · I$ misses 34 · wasted 9.08 M · bus idle 379.1 M · runtime 527.82 M. <b>fetches + wasted = runtime</b> (±1 cycle): every cycle delivers an instr or is wasted (≈ 1.7 % wasted). 34 misses: code fits the 8 KB I$ → each line misses once (compulsory). <b>Misses ∝ code size, fetches ∝ work</b> (512×512×up to 64 iters).</div>
 <p>Fetches &amp; I$ misses unchanged ⇒ same instrs; <b>Δruntime = Δstalls</b> (0→25: +37.7 M both; 0→63: +188 M). Cause: 512 KB frame = 64× the 8 KB D$ → pixel writes go to SDRAM + VGA reads FB in 256-word bursts the CPU waits behind; slower SDRAM → longer transfers → more stalls, bus busier (idle 379 → 204 M).</p>
 <h2>8 Memories (L5)</h2>
@@ -216,13 +213,6 @@ Every speed-up technique trades <b>execution time</b> against <b>area</b>, <b>en
 <tr><td>4</td><td></td><td>1 &gt; 0 ⇒ store 0, enter</td><td>0</td></tr></table>
 <p>⇒ two holders of a 1-unit resource. Same pattern: <code>counter++</code> on both cores (load, load, store, store) loses one increment; both cores see a task “not running” and both resume it. Fix: <code>TASKMAN_LOCK()</code> before the load, <code>TASKMAN_RELEASE()</code> after the store ⇒ check + update become one atomic step.</p>
 <p><b>Lock</b> needs one atomic RMW: <code>l.cas</code> (compare-and-swap) on memory; locks = bytes in shared <b>uncached SSRAM 0xE000_0000</b> (256 byte-locks; taskman lock id 2) so both cores see the same byte. Core <b>spins until its CAS succeeds</b> (expected free value found, writes taken value); release writes free back. Rules: lock as little code as possible, as short as possible, <b>never yield while holding it</b>, release on every path. CPU id = SPR 9 &amp; 0xF. Barrier: <code>wait_for_barrier()</code> toggles own bit, spins on SPR 0x5002. Each core has its own caches; D$ cfg has coherence options (MSI/MESI, snarfing). Works-without-locks ≠ correct (rare races).</p>
-<h2>16 PW rules at a glance</h2>
-<div class="gl"><b>PW2</b> Q8.24: multiply in int64_t, then &gt;&gt; 24; choose m from the largest intermediate (sign included). Own float: myMult / myAdd on sign · exponent · mantissa. No FPU on the or1300 ⇒ fixed point wins.<br>
-<b>PW3</b> a counter adds 1 per cycle where (events &amp; mask) ≠ 0; perf_start resets. Memory distance slows every SDRAM access (<i>precisely: 1 SDRAM cycle = N CPU cycles</i>): same instructions, more stalls. l.sys ⇒ EPCR = next instr. A strong function overrides the __weak handler.<br>
-<b>PW4</b> the compiler pads structs to alignment; __packed removes padding but forces byte loads (slower). Hot fields together, cold data behind a pointer; walk a matrix in memory order. A device reading SDRAM never sees dirty D$ lines ⇒ write-through, dcache_flush() or uncached address (volatile does not help).<br>
-<b>PW5</b> 3 gates: PIO mask (bus, swap) → PICMR bit n = line n (SPR, no swap) → SR.IEE with RMW. Handler: read PICSR once, then read the generator once (= clears it, or the IRQ fires forever). Latency varies with VGA bursts.<br>
-<b>PW6</b> -D in CFLAGS reaches every file, #define only its own; make clean after a flag change. Single buffer: size, burst, SPM address set once ⇒ per line only dma[0] + start. Poll busy before writing any DMA register. Size in words (1 line = 256 w). Ping-pong: 2 buffers, swap, wait before reuse, final wait. Flush the D$ before a DMA.<br>
-<b>PW7</b> coro_switch saves callee-saved regs + SP + return address; r10 = current coroutine. Loop: can_resume → resume → on_wait. The running flag stops two cores resuming one task. Every read-decide-write on shared state goes between TASKMAN_LOCK/RELEASE (l.cas).</div>
 <h2>Q “Why…?” bank (one-liners)</h2>
 <table>
 <tr><td><b>r0 ≡ 0?</b></td><td>free constant 0 (move/clear/compare) + sink for unneeded results.</td></tr>
@@ -513,26 +503,6 @@ for (k = 0; k &lt; 512; k++) {
 <tr><td>−2.0</td><td>FE00_0000</td><td>— / C000_0000</td><td>C000_00FC</td><td>C000_0000</td></tr>
 <tr><td>3.0</td><td>0300_0000</td><td>— / 6000_0000</td><td>6000_00FC</td><td>4040_0000</td></tr>
 <tr><td>0.5</td><td>0080_0000</td><td>4000_0000 / 1000_0000</td><td>4000_00FA</td><td>3F00_0000</td></tr></table>
-<h2>K6 Measurements (quote them as evidence)</h2>
-<table><tr><th>PW2 512², n<sub>max</sub> 64, 59.4 MHz</th><th>time</th><th>vs fixed</th><th>cyc/iter</th></tr>
-<tr><td>float (library)</td><td>90.98 s</td><td>9.8×</td><td>≈ 1400</td></tr>
-<tr><td>own float</td><td>60.73 s</td><td>6.5×</td><td>≈ 900</td></tr>
-<tr><td>fixed Q8.24</td><td>9.29 s</td><td>1×</td><td>≈ 140</td></tr></table>
-<table><tr><th>L4 (same binaries)</th><th class="n">fixed</th><th class="n">float</th></tr>
-<tr><td>no I$, no SPM</td><td class="n">512.2 s</td><td class="n">4123.9 s</td></tr><tr><td>no I$, stack in SPM</td><td class="n">500.8</td><td class="n">3919.1</td></tr>
-<tr><td>1 KiB DM I$, no SPM</td><td class="n">83.0</td><td class="n">1251.4</td></tr><tr><td>1 KiB DM I$ + SPM</td><td class="n">71.0</td><td class="n">986.4</td></tr>
-<tr><td>2 KiB DM I$ + SPM</td><td class="n"><b>14.0</b></td><td class="n">761.8</td></tr><tr><td>4 KiB</td><td class="n">14.0</td><td class="n">315.3</td></tr><tr><td>8 KiB</td><td class="n">14.0</td><td class="n">117.5</td></tr></table>
-<table><tr><th>memdist</th><th class="n">stall</th><th class="n">bus idle</th><th class="n">runtime</th><th class="n">Δ</th></tr>
-<tr><td>0</td><td class="n">9.07 M</td><td class="n">379.1 M</td><td class="n">527.8 M</td><td class="n">–</td></tr>
-<tr><td>5</td><td class="n">14.56 M</td><td class="n">313.1 M</td><td class="n">533.3 M</td><td class="n">+1 %</td></tr>
-<tr><td>25</td><td class="n">46.79 M</td><td class="n">217.3 M</td><td class="n">565.5 M</td><td class="n">+7 %</td></tr>
-<tr><td>63</td><td class="n">197.40 M</td><td class="n">203.6 M</td><td class="n">716.1 M</td><td class="n">+36 %</td></tr></table>
-<table><tr><th>version</th><th>cycles</th><th>note</th></tr>
-<tr><td>D$ write-back</td><td>8.15 M</td><td>89 % stall; 16 386 D$ misses = 2<sup>19</sup>/2<sup>5</sup>; each = write back dirty victim (needed) + useless write-allocate fetch</td></tr>
-<tr><td>SPM+DMA single, burst 255</td><td>6.59 M</td><td>D$ misses → 1; 84 % stall (polling wait)</td></tr>
-<tr><td>burst 63 / 15</td><td>7.02 / 7.26 M</td><td>each burst pays arbitration (behind VGA) + SDRAM row setup</td></tr>
-<tr><td><b>ping-pong</b></td><td><b>5.17 M</b></td><td><b>1.58×</b> vs cache; 82 % stall: compute &lt; copy ⇒ bus bottleneck</td></tr>
-<tr><td>software version</td><td>529 → 527 M</td><td>≈ 1 M cycles compute/line dwarfs copy ⇒ DMA gains ~0</td></tr></table>
 <div class="part" data-title="Glossary"></div>
 <h2>Glossary (non-obvious terms)</h2>
 <div class="gl"><b>CAM</b> content-addressable memory (parallel tag search) · <b>CL</b> CAS latency (read cmd → 1st data) · <b>CY/OV</b> carry / overflow flags · <b>DCE/ICE</b> D$ / I$ enable (SR bits 3/4) · <b>DFU</b> firmware update over USB · <b>DM / FA</b> direct-mapped / fully associative · <b>EEAR</b> exception address reg (faulting address) · <b>EPCR</b> exception PC reg (where l.rfe returns) · <b>ESR</b> saved SR · <b>F</b> compare flag (SR bit 9) · <b>FO</b> fixed-one SR bit 15 · <b>hi(x) / lo(x)</b> upper / lower 16 bits of a constant (l.movhi / l.ori) · <b>IEE</b> interrupt enable (SR bit 2) · <b>imm</b> constant inside the instruction (16 bit) · <b>JTAG</b> debug/programming port · <b>LFSR</b> pseudo-random sequence generator · <b>LRU / PLRU</b> (pseudo) least recently used · <b>MMU / TLB</b> virtual-memory unit / its translation cache · <b>OTPROM</b> one-time programmable ROM (fuses) · <b>PI / PO</b> input-only / output-only PIO · <b>PIC, PICMR / PICSR</b> interrupt controller, its mask / status SPR · <b>PRC</b> precharge (closes the SDRAM row) · <b>RAS / CAS</b> row / column address strobe · <b>RMW</b> read-modify-write · <b>SLC/MLC/TLC/QLC</b> 1/2/3/4 bits per flash cell · <b>SM</b> supervisor mode (SR bit 0) · <b>SPR</b> special-purpose reg inside the CPU (no swap) · <b>SR</b> supervision reg (SPR 17) · <b>SSRAM</b> synchronous SRAM · <b>TCM</b> ARM’s name for an SPM · <b>TEE</b> tick-timer enable (SR bit 1) · <b>TLS</b> thread-local storage (r10) · <b>t<sub>RCD</sub> / t<sub>RP</sub> / t<sub>RFC</sub></b> RAS→CAS / precharge / refresh time · <b>WB / WT</b> write-back / write-through · <b>AMBA / Avalon / Wishbone / CoreConnect</b> on-chip bus standards.</div>

@@ -2,6 +2,10 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-14 · **3rd round** (CS-473 Final Cheatsheet-5.pdf: crosses + "?" marks):
+  - **Removed**: struct layout/packing (PW4) · or1300 counters paragraph · "PW rules at a glance" · all K6 measurement tables (PW2, L4, memdist, PW6).
+  - **"?" on empty column bottoms**: boxes, exam boxes and tables may now split across columns (rows stay whole, code blocks still don't split).
+  - Still 5 pages (page 5 ≈ 1 column). Cut candidates proposed to the student (Why-bank, memory table, f_add, glossary, cache examples, K5 values).
 - 2026-12-14 · **2nd round of student corrections** (Corrections-CheatSheet.pdf.pdf: 3 comments, 6 crosses):
   - **Moved to Constants** (K3): the OR1K instruction table and the ABI register table; Theory §3 keeps the calling convention + RAM layout.
   - **Removed (crossed out)**: the Mandelbrot & graphics section · the own-float myflpt table + text · the PW1 line · "How to answer" · the fixed-point C comment block (conversion / mixed formats / MAC) · the clock + units paragraph and the laptop-vs-SoC table · the VGA register table.
