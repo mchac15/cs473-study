@@ -2,6 +2,7 @@
 
 - 2026-12-12 · added editable source `cheatsheet.html`: a faithful rebuild of the 4-page PDF in Liberation/Nimbus Sans Narrow. Pages 2 and 4 use the `.dense` class (6.8 pt) to fit.
 - 2026-12-12 · §17 Exceptions: added the green "Which one fires?" rule. It separates misaligned access (alignment …28) from a memory hole or time-out (bus error …08), lists illegal / IRQ / l.sys / l.trap, and gives the program-vs-BIOS prefix with the 0x102 example. Gap found in practice exam 01, A21. No content removed.
+- 2026-12-14 · **back to 4 pages** (student chose cuts A+B+E+F): removed the "Why…?" bank (it duplicated the theory sections), the L5 memory comparison table (it duplicated the paragraphs), the cache-geometry worked examples, and the number-format values table. **4 pages, no overflow**, with spare space at the end of page 4.
 - 2026-12-14 · **3rd round** (CS-473 Final Cheatsheet-5.pdf: crosses + "?" marks):
   - **Removed**: struct layout/packing (PW4) · or1300 counters paragraph · "PW rules at a glance" · all K6 measurement tables (PW2, L4, memdist, PW6).
   - **"?" on empty column bottoms**: boxes, exam boxes and tables may now split across columns (rows stay whole, code blocks still don't split).
